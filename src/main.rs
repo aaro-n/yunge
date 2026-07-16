@@ -1,4 +1,4 @@
-//! 云阁 Book Server — 入口
+//! 云阁 Yunge — 个人书库服务器
 //!
 //! 阶段 3（完整 CRUD）：注册 + 登录 + JWT + 集成测试
 //! 参考：[axum-harness](https://github.com/openclosed-org/axum-harness)
@@ -41,7 +41,7 @@ async fn main() -> anyhow::Result<()> {
     // 1. 初始化日志
     tracing_subscriber::registry()
         .with(tracing_subscriber::EnvFilter::try_from_default_env()
-            .unwrap_or_else(|_| "book_server=info,tower_http=info".into()))
+            .unwrap_or_else(|_| "yunge=info,tower_http=info".into()))
         .with(tracing_subscriber::fmt::layer())
         .init();
 
@@ -67,7 +67,7 @@ async fn main() -> anyhow::Result<()> {
         .layer(TraceLayer::new_for_http());
 
     // 5. 启动
-    tracing::info!("云阁 Book Server 启动 → http://{}", addr);
+    tracing::info!("云阁 Yunge 启动 → http://{}", addr);
     let listener = tokio::net::TcpListener::bind(&addr).await?;
     axum::serve(listener, app).await?;
 

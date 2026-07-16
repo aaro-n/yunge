@@ -7,7 +7,7 @@ use jsonwebtoken::{decode, encode, DecodingKey, EncodingKey, Header, Validation}
 use serde::{Deserialize, Serialize};
 
 /// 临时密钥（阶段 3 硬编码，Phase 2 移到 AppConfig）
-const JWT_SECRET: &[u8] = b"book-server-dev-secret-change-me-in-production";
+const JWT_SECRET: &[u8] = b"yunge-dev-secret-change-me-in-production";
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Claims {

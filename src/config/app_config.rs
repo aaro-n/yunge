@@ -23,7 +23,7 @@ impl AppConfig {
             .unwrap_or(3000);
 
         let database_url = std::env::var("DATABASE_URL")
-            .unwrap_or_else(|_| "sqlite:book-server.db?mode=rwc".to_string());
+            .unwrap_or_else(|_| "sqlite:yunge.db?mode=rwc".to_string());
 
         Self {
             server: ServerConfig { port },

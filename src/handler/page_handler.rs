@@ -15,7 +15,7 @@ const INDEX_HTML: &str = r#"<!DOCTYPE html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>云阁 Book Server</title>
+<title>云阁 · Yunge</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
@@ -36,7 +36,7 @@ a:hover{text-decoration:underline}
 </head>
 <body>
 <div class="card">
-<h1>云阁 Book Server</h1>
+<h1>云阁 · Yunge</h1>
 <div class="badge">服务运行中</div>
 <p>后端 API 服务已成功启动。<br>访问 <a href="/health">/health</a> 查看健康状态。</p>
 <footer>Axum &middot; Rust &middot; Tokio</footer>

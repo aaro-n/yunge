@@ -1,10 +1,10 @@
 [package]
-name = "book-server"
+name = "yunge"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.80"
 authors = ["Book Server Team"]
-description = "云阁 · 个人书库服务器 — Rust/Axum + React PWA"
+description = "云阁 Yunge — Rust/Axum + React PWA"
 
 [profile.release]
 opt-level = 3
