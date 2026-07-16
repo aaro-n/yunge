@@ -45,11 +45,35 @@
 - [x] `main.rs` — `AppState` 含 config + db + user_repo + Phase 2 预留槽位
 - [x] `tests/` — 9 个测试全绿
 
-### 项目整理
+### 前端骨架 — React SPA
 
-- [x] 精简 `Cargo.toml`（14 个核心依赖）
-- [x] 目录结构规范（`blueprints/` + `reference/` + `src/`）
-- [x] `.gitignore` 排除 `target/` / `*.db` / `.env`
+- [x] `web/` — Vite 6 + React 19 + TypeScript 5.7 + Tailwind CSS 3
+- [x] `web/src/shared/layout/` — Shell / Sidebar / Navbar 全局布局
+- [x] `web/src/shared/ui/` — Button / Input / Card 基础组件
+- [x] `web/src/features/auth/` — LoginPage / RegisterPage / AuthGuard / authStore (Zustand persist)
+- [x] `web/src/features/home/` — HomePage 首页欢迎页
+- [x] `web/src/api/client.ts` — fetch 封装 + token 注入
+- [x] `web/src/styles/tokens.css` — Design Tokens 主题变量
+- [x] `web/public/favicon.svg` — 书本图标
+- [x] 6 个 Phase 2 预留目录（reader/library/search/book-detail/annotation/settings）
+
+### 端口统一
+
+- [x] `main.rs` — 生产模式：检测 `web/dist/` → 单端口 3000 托管前后端
+- [x] `main.rs` — 开发模式：`web/dist/` 不存在 → 占位 HTML + API（配合 `npm run dev`）
+- [x] `handler/health_handler.rs` — 浏览器访问返回 HTML 页面，API 调用返回 JSON
+
+### 命名统一
+
+- [x] 项目名 `book-server` → `yunge`（云阁）
+- [x] `Cargo.toml` / 日志 / 数据库文件名 / JWT 密钥 全部统一
+
+### 测试结果
+
+- [x] `cargo test` — 9 passed, 0 failed
+- [x] `npx vite build` — 267KB JS (gzip 85KB)
+- [x] 浏览器实测 — 注册 / 登录 / 首页 / 健康检查 全流程通过
+- [x] 单端口 3000 — 前端 + API 全部正常
 
 ---
 

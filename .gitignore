@@ -9,4 +9,8 @@ target/
 # 环境变量（敏感信息）
 .env
 
+# 前端 node_modules
+web/node_modules/
+web/dist/
+
 

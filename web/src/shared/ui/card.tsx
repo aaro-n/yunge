@@ -1,0 +1,13 @@
+import { cn } from '@/shared/lib/utils'
+
+export function Card({ className, children }: { className?: string; children: React.ReactNode }) {
+  return (
+    <div className={cn('rounded-xl border border-border bg-card text-card-foreground shadow-sm', className)}>
+      {children}
+    </div>
+  )
+}
+
+export function CardContent({ className, children }: { className?: string; children: React.ReactNode }) {
+  return <div className={cn('p-6', className)}>{children}</div>
+}
