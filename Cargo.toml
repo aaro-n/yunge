@@ -17,30 +17,22 @@ panic = "abort"
 opt-level = 1
 
 [dependencies]
-# ===== HTTP / Web =====
 axum = { version = "0.7", features = ["macros"] }
 tower = { version = "0.4", features = ["util"] }
 tower-http = { version = "0.5", features = ["cors", "trace"] }
-
-# ===== 异步运行时 =====
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }
-
-# ===== 序列化 =====
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-
-# ===== 日志 / 追踪 =====
+config = "0.14"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
-
-# ===== 错误处理 =====
 anyhow = "1"
+thiserror = "1"
+async-trait = "0.1"
+sqlx = { version = "0.8", features = ["runtime-tokio", "tls-rustls", "sqlite", "chrono", "migrate"] }
+chrono = { version = "0.4", features = ["serde"] }
 
-# ----------------------------------------------------------
-# Phase 2+ 逐步解除注释：
-#   sqlx, config, chrono, uuid, thiserror, bcrypt, validator,
-#   utoipa, utoipa-axum, utoipa-swagger-ui,
-#   jieba-rs, pdf-extract, epub, scraper, quick-xml,
-#   aws-config, aws-sdk-s3, redis, sha2, md-5,
-#   reqwest, tar, flate2, regex, mime, bytes, rand, base64, async-trait
-# ----------------------------------------------------------
+# ===== 阶段 3: 认证 =====
+uuid = { version = "1", features = ["v4", "serde"] }
+bcrypt = "0.15"
+jsonwebtoken = "9"
