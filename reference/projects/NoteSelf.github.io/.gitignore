@@ -1,0 +1,15 @@
+output/
+node_modules
+.history
+debug.log
+.DS_STORE
+.cache
+plugins/noteself/
+$__StoryList.tid
+wiki-dev/tiddlers/$__DefaultTiddlers.tid
+dist
+!dist/online
+!dist/favicon.ico
+coverage
+# Local Netlify folder
+.netlify

@@ -1,0 +1,5 @@
+title: $:/TiddlyPouch/Site/Buttons/Download
+
+<a class="tc-btn-big-green" download="noteself.html" href="offline.html">
+Download
+</a>

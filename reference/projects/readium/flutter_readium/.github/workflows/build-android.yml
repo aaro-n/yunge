@@ -1,0 +1,67 @@
+name: Build Android
+
+on:
+  workflow_call:
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@54081f138730dfa15788a46383842cd2f914a1be # v1.3.1
+        with:
+          tool-cache: false
+          android: false
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: false
+
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Read Flutter version
+        id: flutter_version
+        run: echo "version=$(cat .flutter-version)" >> "$GITHUB_OUTPUT"
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: ${{ steps.flutter_version.outputs.version }}
+          cache: true
+          pub-cache: true
+
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('flutter_readium/android/build.gradle', 'flutter_readium/example/android/build.gradle.kts', 'flutter_readium/example/android/app/build.gradle.kts', 'flutter_readium/example/android/gradle/gradle-daemon-jvm.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      # Build the gitignored webview helper assets so the built app bundles them
+      # (Android injects them into its WebView; see docs/troubleshooting.md).
+      - name: Build webview helper assets
+        uses: ./.github/actions/build-webview-helpers
+
+      - name: Install dependencies
+        run: flutter pub get
+        working-directory: flutter_readium/example
+
+      - name: Build debug APK
+        run: flutter build apk --debug
+        working-directory: flutter_readium/example
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: debug-apk
+          path: flutter_readium/example/build/app/outputs/flutter-apk/app-debug.apk

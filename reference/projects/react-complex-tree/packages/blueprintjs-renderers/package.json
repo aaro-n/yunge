@@ -1,0 +1,41 @@
+{
+  "name": "react-complex-tree-blueprintjs-renderers",
+  "version": "2.6.2",
+  "main": "lib/index.js",
+  "types": "lib/index.d.ts",
+  "repository": {
+    "type": "git",
+    "url": "git@github.com:lukasbach/react-complex-tree.git",
+    "directory": "packages/blueprintjs-renderers"
+  },
+  "funding": "https://github.com/sponsors/lukasbach",
+  "description": "Renderers for react-complex-tree with a BlueprintJS-styled theme",
+  "homepage": "https://rct.lukasbach.com/docs/guides/blueprintjs",
+  "author": "Lukas Bach <npm@lukasbach.com>",
+  "license": "MIT",
+  "devDependencies": {
+    "@babel/core": "^7.14.0",
+    "@babel/preset-env": "^7.14.1",
+    "@babel/preset-react": "^7.13.13",
+    "@babel/preset-typescript": "^7.13.0",
+    "@blueprintjs/core": "^4.0.0",
+    "@blueprintjs/icons": "^4.0.0",
+    "@lukasbach/tsconfig": "^0.1.0",
+    "@types/jest": "^27.4.1",
+    "@types/react": "^18.0.14",
+    "@types/react-dom": "^18.0.7",
+    "babel-jest": "^27.5.1",
+    "babel-loader": "^9.1.0",
+    "demodata": "^2.6.2",
+    "jest": "^26.6.3",
+    "react": "^18.2.0",
+    "react-complex-tree": "^2.6.2",
+    "react-dom": "^18.2.0",
+    "react-test-renderer": "^18.2.0",
+    "ts-node": "^10.7.0",
+    "typescript": "4.9.3"
+  },
+  "scripts": {
+    "build": "tsc"
+  }
+}

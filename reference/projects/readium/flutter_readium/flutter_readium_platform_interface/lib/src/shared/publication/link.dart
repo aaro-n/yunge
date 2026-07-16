@@ -1,0 +1,249 @@
+// Copyright (c) 2021 Mantano. All rights reserved.
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE.Iridium file.
+
+// ignore_for_file: must_be_immutable
+
+import 'package:dartx/dartx.dart';
+import 'package:equatable/equatable.dart';
+import 'package:meta/meta.dart';
+
+import '../../../flutter_readium_platform_interface.dart';
+
+export 'link_list_extension.dart';
+
+/// Link to a resource, either relative to a [Publication] or external (remote).
+///
+/// See https://readium.org/webpub-manifest/schema/link.schema.json
+@immutable
+class Link with Equatable implements JSONable {
+  const Link({
+    required this.href,
+    this.id,
+    this.templated = false,
+    this.type,
+    this.title,
+    this.rels = const [],
+    this.properties = const Properties(),
+    this.height,
+    this.width,
+    this.bitrate,
+    this.duration,
+    this.languages = const [],
+    this.alternates = const [],
+    this.children = const [],
+  });
+
+  /// Creates an [Link] from its RWPM JSON representation.
+  /// If the link can't be parsed, a warning will be logged.
+  static Link? fromJson(Map<String, dynamic>? json) {
+    if (json == null) {
+      return null;
+    }
+
+    final jsonObject = Map<String, dynamic>.of(json);
+    final href = jsonObject.optNullableString('href', remove: true);
+    if (href == null) {
+      ReadiumLog.i('[href] is required: $json');
+      return null;
+    }
+
+    return Link(
+      href: href,
+      type: jsonObject.optNullableString('type', remove: true),
+      templated: jsonObject.optBoolean(
+        'templated',
+        fallback: false,
+        remove: true,
+      ),
+      title: jsonObject.optNullableString('title', remove: true),
+      rels: jsonObject.optStringsFromArrayOrSingle('rel', remove: true).toSet().toList(),
+      properties: Properties.fromJson(
+        jsonObject.optJsonObject('properties', remove: true),
+      ),
+      height: jsonObject.optPositiveInt('height', remove: true),
+      width: jsonObject.optPositiveInt('width', remove: true),
+      bitrate: jsonObject.optPositiveDouble('bitrate', remove: true),
+      duration: jsonObject.optPositiveDouble('duration', remove: true),
+      languages: jsonObject.optStringsFromArrayOrSingle(
+        'language',
+        remove: true,
+      ),
+      alternates: fromJsonArray(
+        jsonObject.optJsonArray('alternate', remove: true),
+      ),
+      children: fromJsonArray(
+        jsonObject.optJsonArray('children', remove: true),
+      ),
+    );
+  }
+
+  /// Creates a list of [Link] from its RWPM JSON representation.
+  /// If a link can't be parsed, a warning will be logged.
+  static List<Link> fromJsonArray(List<dynamic>? json) =>
+      // Non-map entries (e.g. JSON-LD @context strings) are silently skipped.
+      (json ?? []).parseObjects(
+        (it) => it is Map<String, dynamic> ? Link.fromJson(it) : null,
+      );
+
+  /// (Nullable) Unique identifier for this link in the [Publication].
+  final String? id;
+
+  /// URI or URI template of the linked resource.
+  final String href; // URI
+
+  /// Indicates that a URI template is used in href.
+  final bool templated;
+
+  /// (Nullable) MIME type of the linked resource.
+  final String? type;
+
+  /// (Nullable) Title of the linked resource.
+  final String? title;
+
+  /// Relations between the linked resource and its containing collection.
+  final List<String> rels;
+
+  /// Properties associated to the linked resource.
+  final Properties properties;
+
+  /// (Nullable) Height of the linked resource in pixels.
+  final int? height;
+
+  /// (Nullable) Width of the linked resource in pixels.
+  final int? width;
+
+  /// (Nullable) Bitrate of the linked resource in kbps.
+  final double? bitrate;
+
+  /// (Nullable) Length of the linked resource in seconds.
+  final double? duration;
+
+  /// Expected language of the linked resource.
+  final List<String> languages; // BCP 47 tag
+
+  /// Alternate resources for the linked resource.
+  final List<Link> alternates;
+
+  /// Resources that are children of the linked resource, in the context of a
+  /// given collection role.
+  final List<Link> children;
+
+  (String, String?) get _hrefParts => href.splitPathAndFragment();
+
+  String get hrefPart => _hrefParts.$1;
+
+  String? get elementId => _hrefParts.$2;
+
+  Link copyWith({
+    String? id,
+    String? href,
+    bool? templated,
+    String? type,
+    String? title,
+    List<String>? rels,
+    Properties? properties,
+    int? height,
+    int? width,
+    double? bitrate,
+    double? duration,
+    List<String>? languages,
+    List<Link>? alternates,
+    List<Link>? children,
+  }) => Link(
+    id: id ?? this.id,
+    href: href ?? this.href,
+    templated: templated ?? this.templated,
+    type: type ?? this.type,
+    title: title ?? this.title,
+    rels: rels?.toSet().toList() ?? this.rels,
+    properties: properties ?? this.properties,
+    height: height ?? this.height,
+    width: width ?? this.width,
+    bitrate: bitrate ?? this.bitrate,
+    duration: duration ?? this.duration,
+    languages: languages ?? this.languages,
+    alternates: alternates ?? this.alternates,
+    children: children ?? this.children,
+  );
+
+  /// Media type of the linked resource.
+  MediaType get mediaType {
+    if (type != null && type!.isNotEmpty) {
+      return MediaType.parse(type!) ?? MediaType.binary;
+    } else {
+      return MediaType.binary;
+    }
+  }
+
+  /// List of URI template parameter keys, if the [Link] is templated.
+  List<String> get templateParameters => (templated) ? UriTemplate(href).parameters.toList() : [];
+
+  /// Expands the HREF by replacing URI template variables by the given parameters.
+  ///
+  /// See RFC 6570 on URI template.
+  Link expandTemplate(Map<String, String> parameters) =>
+      copyWith(href: UriTemplate(href).expand(parameters), templated: false);
+
+  /// Computes an absolute URL to the link, relative to the given [baseUrl].
+  ///
+  /// If the link's [href] is already absolute, the [baseUrl] is ignored.
+  String? toUrl(String? baseUrl) {
+    final href = this.href.removePrefix('/');
+    if (href.isBlank) {
+      return null;
+    }
+    return Href(href: href, baseHref: baseUrl).percentEncodedString;
+  }
+
+  /// Serializes a [Link] to its RWPM JSON representation.
+  @override
+  Map<String, dynamic> toJson() => {}
+    ..putOpt('href', href)
+    ..putOpt('type', type)
+    ..putOpt('templated', templated)
+    ..putOpt('title', title)
+    ..putIterableIfNotEmpty('rel', rels)
+    ..putJSONableIfNotEmpty('properties', properties)
+    ..putOpt('height', height)
+    ..putOpt('width', width)
+    ..putOpt('bitrate', bitrate)
+    ..putOpt('duration', duration)
+    ..putIterableIfNotEmpty('language', languages)
+    ..putIterableIfNotEmpty('alternate', alternates)
+    ..putIterableIfNotEmpty('children', children);
+
+  /// Makes a copy of this [Link] after merging in the given additional other [properties].
+  Link copyWithProperties(Properties properties) => copyWith(
+    properties: this.properties.copyWith(
+      page: properties.page,
+      contains: properties.contains,
+      orientation: properties.orientation,
+      layout: properties.layout,
+      overflow: properties.overflow,
+      spread: properties.spread,
+      encryption: properties.encryption,
+      additionalProperties: properties.additionalProperties,
+    ),
+  );
+
+  @override
+  List<Object?> get props => [
+    href,
+    templated,
+    type,
+    title,
+    rels,
+    properties,
+    height,
+    width,
+    bitrate,
+    duration,
+    languages,
+    alternates,
+    children,
+  ];
+
+  @override
+  String toString() => 'Link{id: $id, href: $href, type: $type, title: $title, rels: $rels, properties: $properties}';
+}

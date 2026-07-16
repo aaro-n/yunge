@@ -1,0 +1,121 @@
+{
+  "explorer.excludeGitIgnore": true,
+  "files.watcherExclude": {
+    "**/.fvm": true
+  },
+  "search.exclude": {
+    "**/node_modules": true,
+    "**/bower_components": true,
+    "**/*.code-search": true,
+    "**/ios/.symlinks/**": true,
+    "**/*/*.js": true,
+    "**/*/*.css": true,
+    ".claude/worktrees": true
+  },
+  "files.readonlyInclude": {
+    "**/*.g.dart": true,
+    "**/*.freezed.dart": true,
+    "**/*.gr.dart": true,
+    "**/*.config.dart": true,
+    "**/*/*.js": true,
+    "**/*/*.css": true
+  },
+  "js/ts.implicitProjectConfig.checkJs": false,
+  "eslint.workingDirectories": [
+    "flutter_readium/assets/_helper_scripts/"
+  ],
+  "dart.lineLength": 120,
+  "[dart]": {
+    "editor.rulers": [
+      120
+    ]
+  },
+  "cSpell.enabledFileTypes": {
+    "dart": true
+  },
+  "cSpell.ignorePaths": [
+    "**/.pub-cache/**",
+    "**/pubspec.lock",
+    "**/node_modules/**",
+    "**/vscode-extension/**",
+    "**/.git/objects/**",
+    "**/assets/l10n/**",
+    "!**/assets/l10n/**/da.yaml",
+    "**/assets/feeds/**",
+    "**/project.pbxproj",
+    "**/Podfile.lock"
+  ],
+  "cSpell.language": "en,da,sv",
+  "cSpell.words": [
+    "acsm",
+    "androidx",
+    "animejs",
+    "ascii",
+    "Ascii",
+    "audioref",
+    "charsets",
+    "Charsets",
+    "comicbook",
+    "CSASCII",
+    "dartx",
+    "dfunc",
+    "divina",
+    "epub",
+    "Epub",
+    "EPUB",
+    "epubcfi",
+    "fimber",
+    "Fimber",
+    "flutterreadium",
+    "fvmrc",
+    "GITHUB",
+    "gradlew",
+    "imgref",
+    "jsonable",
+    "kotlin",
+    "kotlinx",
+    "lcpl",
+    "Mantano",
+    "mediatype",
+    "microenterprise",
+    "mktemp",
+    "Notalib",
+    "NYPL",
+    "opds",
+    "Opds",
+    "pana",
+    "podfile",
+    "podspec",
+    "prefs",
+    "Prefs",
+    "preorder",
+    "pubspec",
+    "readium",
+    "reflowable",
+    "rels",
+    "RWPM",
+    "softprops",
+    "subcollection",
+    "Subcollection",
+    "subcollections",
+    "subosito",
+    "syncnarr",
+    "textref",
+    "tokensave",
+    "Transformability",
+    "treemap",
+    "videoref",
+    "Worktree"
+  ],
+  "java.configuration.updateBuildConfiguration": "interactive",
+  "dart.mcpServer": true,
+  "chat.tools.terminal.autoApprove": {
+    "flutter": true,
+    "dart": true,
+    "./gradlew": true,
+    "command": true,
+    "ktlint": true,
+    "npm run build": true,
+    "bin/analyze": true
+  }
+}

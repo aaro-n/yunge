@@ -1,0 +1,33 @@
+{
+    "plugins": [
+        "tiddlywiki/pluginlibrary",        
+        "tiddlywiki/googleanalytics",
+        "noteself/online"
+    ],
+    "themes": [
+        "tiddlywiki/vanilla",
+        "tiddlywiki/snowwhite"
+    ],
+    "languages": [
+        "en-US"
+    ],
+    "build": {
+        "index": [
+            "--output", "./dist",
+			"--savetiddlers","[type[image/png]][type[image/gif]]","images",
+			"--setfield","[type[image/png]][type[image/gif]]","_canonical_uri","$:/core/templates/canonical-uri-external-image","text/plain",
+			"--setfield","[type[image/png]][type[image/gif]]","text","","text/plain",
+            "--rendertiddler", "$:/NoteSelf/save/deploy", "index.html", "text/plain"
+        ],
+        "favicon": [
+            "--savetiddler",
+            "$:/favicon.ico",
+            "favicon.ico"
+        ],
+        "library": [
+			"--makelibrary","$:/UpgradeLibrary",
+   			"--savelibrarytiddlers","$:/UpgradeLibrary","[prefix[$:/]] -[[$:/plugins/tiddlywiki/upgrade]] -[[$:/plugins/tiddlywiki/translators]] -[[$:/plugins/tiddlywiki/pluginlibrary]] -[[$:/plugins/tiddlywiki/jasmine]] -[[$:/plugins/tiddlywiki/filesystem]] -[[$:/plugins/tiddlywiki/nodewebkitsaver]] -[[$:/plugins/tiddlywiki/tiddlyweb]] -[[$:/plugins/tiddlywiki/tahoelafs]]","recipes/library/tiddlers/","$:/UpgradeLibrary/List",
+   			"--savetiddler","$:/UpgradeLibrary/List","recipes/library/tiddlers.json",
+			"--rendertiddler","$:/plugins/tiddlywiki/pluginlibrary/library.template.html","PluginLibrary.html","text/plain"]
+    }
+}

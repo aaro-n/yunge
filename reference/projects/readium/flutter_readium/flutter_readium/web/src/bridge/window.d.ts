@@ -1,0 +1,49 @@
+import { ReadiumReaderStatus } from "../model/ReadiumReaderStatus";
+
+declare global {
+  interface Window {
+    /**
+     * Inform the Flutter app of the current reader status.
+     * Registered by the Dart side via `@JS() external set updateReaderStatus`.
+     */
+    updateReaderStatus?: (status: ReadiumReaderStatus) => void;
+
+    /**
+     * Update the current text locator in the Flutter app.
+     * @param locatorJson JSON-stringified Locator
+     */
+    updateTextLocator?: (locatorJson: string) => void;
+
+    /**
+     * Update time-based player state (audiobook / media overlay).
+     * @param stateJson JSON-stringified ReadiumTimebasedState
+     */
+    updateTimebasedPlayerState?: (stateJson: string) => void;
+
+    /**
+     * Callback for text selection events.
+     * @param selectionJson JSON-stringified TextSelectionEvent
+     */
+    onTextSelectedCallback?: (selectionJson: string) => void;
+
+    /**
+     * Forward a non-fatal reader error to the Flutter app.
+     * @param errorJson JSON-stringified { message: string, code?: string }
+     */
+    onErrorCallback?: (errorJson: string) => void;
+
+    /**
+     * Callback for image-tap events.
+     * @param json JSON-stringified ImageTapEvent (matches Dart ImageTapEvent.fromJson)
+     */
+    onImageTappedCallback?: (json: string) => void;
+
+    /**
+     * Notify Flutter that narration↔visual sync state changed.
+     * `true` = view is tracking narration (in sync, hide re-sync UI).
+     * `false` = user has taken manual control (out of sync, show re-sync UI).
+     * Fired by comic (DiViNa) and, in future, Media Overlay navigators.
+     */
+    updateNarrationSync?: (synced: boolean) => void;
+  }
+}

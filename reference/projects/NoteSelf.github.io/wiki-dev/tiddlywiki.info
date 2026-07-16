@@ -1,0 +1,29 @@
+{
+    "plugins": [
+        "danielo515/pouchdb",
+        "danielo515/tiddlypouch",
+        "__tiddlywiki/filesystem",
+        "tiddlywiki/tiddlyweb",
+        "tiddlywiki/codemirror",
+        "tiddlywiki/highlight",
+        "noteself/core"
+    ],
+    "themes": [
+        "tiddlywiki/vanilla"
+    ],
+    "languages": [
+        "en-US"
+    ],
+    "config": {
+        "default-tiddler-location": "../src/core/tiddlers"
+    },
+    "build": {
+        "ns-core": [
+            "--rendertiddler",
+            "$:/plugins/noteself/core",
+            "ns-core.json",
+            "text/plain",
+            "$:/core/templates/json-tiddler"
+        ]
+    }
+}
