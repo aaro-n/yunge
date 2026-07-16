@@ -43,11 +43,11 @@ export function HomePage() {
 
       {!token && (
         <div className="flex gap-3">
-          <Button size="lg" onClick={() => navigate('/login')}>
+          <Button size="lg" onClick={() => { void navigate('/login') }}>
             <BookOpen className="mr-2 h-5 w-5" />
             登录
           </Button>
-          <Button variant="outline" size="lg" onClick={() => navigate('/register')}>
+          <Button variant="outline" size="lg" onClick={() => { void navigate('/register') }}>
             注册
           </Button>
         </div>

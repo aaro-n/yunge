@@ -53,7 +53,7 @@ impl UserRepo for PgUserRepo {
         .fetch_optional(&self.pool)
         .await?;
 
-        Ok(row.as_ref().map(|r| row_to_user(r)))
+        Ok(row.as_ref().map(row_to_user))
     }
 
     async fn create(&self, user: &User) -> Result<User, AppError> {
@@ -64,8 +64,8 @@ impl UserRepo for PgUserRepo {
         .bind(&user.username)
         .bind(&user.password_hash)
         .bind(&user.role)
-        .bind(&user.created_at.to_rfc3339())
-        .bind(&user.updated_at.to_rfc3339())
+        .bind(user.created_at.to_rfc3339())
+        .bind(user.updated_at.to_rfc3339())
         .execute(&mut *tx)
         .await?;
 

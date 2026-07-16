@@ -1,11 +1,28 @@
 // Phase 2: TanStack Query hooks for auth
-// 当前阶段使用 fetch 直连，Phase 2 替换为 TanStack Query + openapi-fetch
+// 当前使用 zustand store + api client
 
+import { api } from '@/api/client'
 import { useAuthStore } from '@/features/auth/authStore'
 
 export function useLogin() {
   const login = useAuthStore((s) => s.login)
-  return { login }
+
+  const loginUser = async (username: string, password: string) => {
+    const data = await api.auth.login(username, password)
+    login(data.username, data.token)
+    return data
+  }
+
+  return { login: loginUser }
+}
+
+export function useRegister() {
+  const registerUser = async (username: string, password: string) => {
+    const data = await api.auth.register(username, password)
+    return data
+  }
+
+  return { register: registerUser }
 }
 
 export function useLogout() {

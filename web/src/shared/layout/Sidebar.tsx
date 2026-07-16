@@ -1,11 +1,13 @@
 import { NavLink } from 'react-router-dom'
 import { cn } from '@/shared/lib/utils'
-import { BookOpen, Home, LogOut } from 'lucide-react'
+import { BookOpen, Home, Library, Search, Settings, LogOut } from 'lucide-react'
 import { useAuthStore } from '@/features/auth/authStore'
 
 const links = [
   { to: '/', label: '首页', icon: Home },
-  { to: '/library', label: '书架', icon: BookOpen },
+  { to: '/library', label: '书架', icon: Library },
+  { to: '/search', label: '搜索', icon: Search },
+  { to: '/settings', label: '设置', icon: Settings },
 ]
 
 export function Sidebar() {

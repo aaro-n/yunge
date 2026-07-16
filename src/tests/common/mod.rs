@@ -9,7 +9,8 @@ use tower_http::trace::TraceLayer;
 
 use crate::config::AppConfig;
 use crate::handler;
-use crate::repository::PgUserRepo;
+use crate::repository::{PgUserRepo, PgBookRepo};
+use crate::service::{AuthService, BookService};
 use crate::AppState;
 
 /// 构建测试用的 App，返回 Router + 共享 pool（用于清理）
@@ -21,10 +22,26 @@ pub async fn setup_test_app() -> (Router, SqlitePool) {
         .unwrap();
 
     let config = AppConfig::from_env();
+    let jwt_secret = config.jwt_secret.clone();
+    let bcrypt_cost = 4; // 测试用低 cost 加速
+
+    let user_repo = Arc::new(PgUserRepo::new(pool.clone()));
+    let book_repo = Arc::new(PgBookRepo::new(pool.clone()));
+
+    let auth_service = Arc::new(AuthService::new(
+        user_repo.clone(),
+        jwt_secret,
+        bcrypt_cost,
+    ));
+    let book_service = Arc::new(BookService::new(book_repo.clone()));
+
     let state = AppState {
         config: Arc::new(config),
-        user_repo: Arc::new(PgUserRepo::new(pool.clone())),
+        user_repo,
+        book_repo,
         db: pool.clone(),
+        auth_service,
+        book_service,
     };
 
     let app = Router::new()

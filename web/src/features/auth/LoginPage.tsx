@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 import { Card, CardContent } from '@/shared/ui/card'
-import { useAuthStore } from './authStore'
+import { useLogin } from '@/api/queries/auth'
 import { BookOpen } from 'lucide-react'
 
 export function LoginPage() {
@@ -11,7 +11,7 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  const { login } = useAuthStore()
+  const { login } = useLogin()
   const navigate = useNavigate()
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -20,17 +20,8 @@ export function LoginPage() {
     setLoading(true)
 
     try {
-      const res = await fetch('/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password }),
-      })
-
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? '登录失败')
-
-      login(data.username, data.token)
-      navigate('/')
+      await login(username, password)
+      void navigate('/')
     } catch (err) {
       setError(err instanceof Error ? err.message : '登录失败')
     } finally {
@@ -49,7 +40,7 @@ export function LoginPage() {
 
           <h2 className="mb-4 text-lg font-medium">登录</h2>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={(e) => { handleSubmit(e).catch(console.error) }} className="space-y-4">
             <div>
               <Input
                 placeholder="用户名"

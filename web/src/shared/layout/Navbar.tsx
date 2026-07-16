@@ -1,4 +1,4 @@
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { Button } from '@/shared/ui/button'
 import { useAuthStore } from '@/features/auth/authStore'
 import { LogIn } from 'lucide-react'
@@ -14,7 +14,7 @@ export function Navbar() {
         {token ? (
           <span className="text-sm text-muted-foreground">{user?.username ?? '已登录'}</span>
         ) : (
-          <Button variant="ghost" size="sm" onClick={() => navigate('/login')}>
+          <Button variant="ghost" size="sm" onClick={() => { void navigate('/login') }}>
             <LogIn className="mr-1 h-4 w-4" />
             登录
           </Button>

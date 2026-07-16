@@ -8,7 +8,7 @@ use sqlx::SqlitePool;
 use std::str::FromStr;
 
 /// 创建 SQLite 连接池并运行迁移
-pub async fn init_pool(database_url: &str) -> anyhow::Result<SqlitePool> {
+pub async fn init_pool(database_url: &str) -> color_eyre::Result<SqlitePool> {
     let opts = SqliteConnectOptions::from_str(database_url)?
         .create_if_missing(true);
 

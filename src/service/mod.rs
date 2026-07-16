@@ -1,9 +1,10 @@
 //! 应用服务层 — 业务编排
 //!
-//! 阶段 2: AuthService
-//! 阶段 3: 保持 AuthService（直接由 handler 调用 repository，AuthService 供后续复用）
+//! 阶段 3: AuthService（注册/登录 + bcrypt + JWT）
+//! Phase 2: BookService（书籍 CRUD 编排）
 
 pub mod auth_service;
-#[allow(unused_imports)]
+pub mod book_service;
 pub use auth_service::AuthService;
+pub use book_service::BookService;
 

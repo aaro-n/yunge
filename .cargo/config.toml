@@ -1,0 +1,28 @@
+# ╔══════════════════════════════════════════════════════════════╗
+# ║  🚀 国内用户必读：Cargo 镜像加速配置                            ║
+# ║                                                              ║
+# ║  使用中科大（USTC）稀疏索引替代 crates.io 官方源。               ║
+# ║  稀疏索引 = 只下载需要的元数据，不需要 git clone 整个索引仓库。   ║
+# ║  实测提速：首次 7s vs 官方源 90s+（或被墙）。                   ║
+# ║                                                              ║
+# ║  没有此配置时常见错误：                                         ║
+# ║    "spurious network error: transfer too slow"                ║
+# ║    "Updating crates.io index" 卡住不动                         ║
+# ║    "Waiting in queue... (Position: 277)"                      ║
+# ║                                                              ║
+# ║  如果人在海外 → 删除或注释掉整个 [source] 段即可切回官方源。      ║
+# ╚══════════════════════════════════════════════════════════════╝
+
+[source.crates-io]
+replace-with = 'ustc'
+
+[source.ustc]
+registry = "sparse+https://mirrors.ustc.edu.cn/crates.io-index/"
+
+# 备选镜像（注释掉上面，取消注释下面任一行即可）
+# 清华 TUNA (git 索引, 可能排队):  registry = "https://mirrors.tuna.tsinghua.edu.cn/git/crates.io-index.git"
+# 上海交大 SJTUG:                  registry = "sparse+https://mirrors.sjtug.sjtu.edu.cn/crates.io-index/"
+# 阿里云:                          registry = "sparse+https://mirrors.aliyun.com/crates.io-index/"
+
+[net]
+git-fetch-with-cli = true

@@ -45,8 +45,8 @@ async fn register_new_user_returns_201_and_token() {
 #[tokio::test]
 async fn duplicate_register_returns_409() {
     let ctx = TestCtx::new().await;
-    ctx.post("/auth/register", r#"{"username":"bob","password":"p1"}"#).await;
-    let (status, json) = ctx.post("/auth/register", r#"{"username":"bob","password":"p2"}"#).await;
+    ctx.post("/auth/register", r#"{"username":"bob","password":"pass1"}"#).await;
+    let (status, json) = ctx.post("/auth/register", r#"{"username":"bob","password":"pass2"}"#).await;
     assert_eq!(status, StatusCode::CONFLICT);
     assert!(json["error"].as_str().unwrap().contains("已存在"));
 }
@@ -61,19 +61,19 @@ async fn login_with_correct_password_returns_token() {
 }
 
 #[tokio::test]
-async fn login_wrong_password_returns_404() {
+async fn login_wrong_password_returns_401() {
     let ctx = TestCtx::new().await;
     ctx.post("/auth/register", r#"{"username":"dave","password":"right"}"#).await;
-    let (status, json) = ctx.post("/auth/login", r#"{"username":"dave","password":"wrong"}"#).await;
-    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, json) = ctx.post("/auth/login", r#"{"username":"dave","password":"wrong1"}"#).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
     assert!(json["error"].as_str().unwrap().contains("用户名或密码错误"));
 }
 
 #[tokio::test]
-async fn login_nonexistent_user_returns_404() {
+async fn login_nonexistent_user_returns_401() {
     let ctx = TestCtx::new().await;
-    let (status, json) = ctx.post("/auth/login", r#"{"username":"ghost","password":"boo"}"#).await;
-    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, json) = ctx.post("/auth/login", r#"{"username":"ghost","password":"boo12"}"#).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
     assert!(json["error"].as_str().unwrap().contains("用户名或密码错误"));
 }
 

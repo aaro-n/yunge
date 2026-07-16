@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 import { Card, CardContent } from '@/shared/ui/card'
+import { useRegister } from '@/api/queries/auth'
 import { BookOpen } from 'lucide-react'
 
 export function RegisterPage() {
@@ -10,6 +11,7 @@ export function RegisterPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const { register } = useRegister()
   const navigate = useNavigate()
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -18,16 +20,8 @@ export function RegisterPage() {
     setLoading(true)
 
     try {
-      const res = await fetch('/auth/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password }),
-      })
-
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error ?? '注册失败')
-
-      navigate('/login')
+      await register(username, password)
+      void navigate('/login')
     } catch (err) {
       setError(err instanceof Error ? err.message : '注册失败')
     } finally {
@@ -46,7 +40,7 @@ export function RegisterPage() {
 
           <h2 className="mb-4 text-lg font-medium">注册</h2>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={(e) => { handleSubmit(e).catch(console.error) }} className="space-y-4">
             <Input
               placeholder="用户名"
               value={username}
