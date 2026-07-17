@@ -212,7 +212,7 @@ documents 表已有 UNIQUE(user_id, content_hash) 约束：
 ```
 
 ```rust
-// src/handler/document_handler.rs
+// src/handler/book_handler.rs
 
 use std::collections::HashSet;
 use std::sync::Mutex;

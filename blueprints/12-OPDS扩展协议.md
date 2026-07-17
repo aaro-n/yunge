@@ -1031,7 +1031,7 @@ pub async fn kosync_auth(headers: HeaderMap) -> Result<i32, AppError> {
 为兼容 KOReader，文档需要同时存储 MD5 和 SHA256：
 
 ```rust
-// src/domain/document.rs
+// src/domain/book.rs
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Document {

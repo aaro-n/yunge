@@ -507,7 +507,7 @@ pub fn run(args: &CompletionArgs) -> Result<ExitCode, AppError> {
 ## 五、退出码（标准化）
 
 ```rust
-// src/error.rs
+// src/util/errors.rs
 
 use std::process::ExitCode;
 
@@ -593,7 +593,7 @@ output=$(book-import process book.pdf --json) || {
 ## 七、配置加载
 
 ```rust
-// src/config.rs
+// src/config/app_config.rs
 
 use serde::{Deserialize, Serialize};
 

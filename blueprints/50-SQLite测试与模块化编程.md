@@ -253,7 +253,7 @@ pub trait AnnotationRepo: Send + Sync {
 ### 3.4 PgAnnotationRepo 实现（唯一实现）
 
 ```rust
-// src/repository/pg.rs — PostgreSQL 实现
+// src/repository/pg_user_repo.rs — PostgreSQL 实现
 
 use async_trait::async_trait;
 use sqlx::PgPool;
@@ -440,7 +440,7 @@ src/domain/locator.rs
 # 第 3 步：仓库层（Ports）
 src/repository/mod.rs              # trait 定义
 src/repository/annotation_repo.rs  # AnnotationRepo trait
-src/repository/pg.rs               # PgAnnotationRepo（唯一实现）
+src/repository/pg_user_repo.rs               # PgAnnotationRepo（唯一实现）
 
 # 第 4 步：服务层
 src/service/annotation_service.rs  # 构造函数注入 Arc<dyn AnnotationRepo>
