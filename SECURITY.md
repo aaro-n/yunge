@@ -6,9 +6,11 @@
 
 ### 报告方式
 
-在 GitHub 仓库提交 [非公开的安全通告](https://github.com/aaro-n/yunge/security/advisories/new)。
+**公开仓库时**: 通过 [GitHub Security Advisory](https://github.com/aaro-n/yunge/security/advisories/new) 提交私密报告。
 
-GitHub 安全通告会自动邮件通知仓库管理员，无需额外配置。
+**当前（私有仓库）**: 直接提交 [私有 Issue](https://github.com/aaro-n/yunge/issues/new)。只有项目维护者能看到。
+
+仓库转为公开后，Private vulnerability reporting 会自动生效，无需额外配置。
 
 ### 报告内容
 
