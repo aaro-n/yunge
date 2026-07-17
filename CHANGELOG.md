@@ -10,6 +10,17 @@
 
 ## [Unreleased]
 
+### Changed
+- **Dependencies**: 升级所有已验证兼容的依赖至最新稳定版
+  - Rust: tower-http 0.7, config 0.15, sqlx 0.9, bcrypt 0.19
+  - Frontend: Tailwind CSS 4 (CSS-first config), Vite 8, lucide-react 1, ESLint 9
+- Tailwind CSS 3 → 4: 删除 `tailwind.config.js`，改用 `@theme` CSS 指令
+- ESLint 10 → 9: 降级以获得稳定的 typescript-eslint 兼容性
+
+### Fixed
+- TypeScript 7 `baseUrl` 移除准备: tsconfig.json 提前适配
+- 添加 `vite-env.d.ts` 类型声明文件
+
 ### Added
 - SPDX 版权头批量添加/移除脚本 (`scripts/`)
 - MIT + Apache-2.0 双许可证 (`LICENSE-MIT`, `LICENSE-APACHE`)

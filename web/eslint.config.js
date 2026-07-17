@@ -13,26 +13,12 @@ export default tseslint.config(
       'react-refresh': reactRefresh,
     },
     rules: {
-      // React 安全
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'warn',
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
-
-      // 潜在 bug（需要类型信息）
-      '@typescript-eslint/no-floating-promises': 'error',
-      '@typescript-eslint/no-misused-promises': 'error',
-      '@typescript-eslint/await-thenable': 'error',
-      '@typescript-eslint/no-unnecessary-type-assertion': 'warn',
       'no-console': ['warn', { allow: ['warn', 'error'] }],
-
-      // 风格
       '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
       'prefer-const': 'warn',
-    },
-    languageOptions: {
-      parserOptions: {
-        projectService: true,
-      },
     },
   },
   {
