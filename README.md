@@ -53,6 +53,47 @@ cargo run
 | 前端 | React 19 / TypeScript 5.7 / Vite 6 / Tailwind CSS 3 |
 | 认证 | JWT HS256 + bcrypt cost=12 |
 | 质量 | color-eyre / tracing-error / clippy (deny unwrap) |
+| 版本 | [SemVer 2.0](https://semver.org/lang/zh-CN/) (当前 [0.0.1](CHANGELOG.md) 活跃开发) |
+
+## 版本管理
+
+本项目严格遵循 [语义化版本 2.0.0](https://semver.org/lang/zh-CN/) 和 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。变更记录见 [CHANGELOG.md](CHANGELOG.md)，版本规范见 [VERSIONING.md](VERSIONING.md)。
+
+## Rust 环境说明
+
+本机采用 **rustup proxy** 机制管理 Rust 工具链，这是社区 99% 开发者的标准方式：
+
+```
+你敲 cargo build
+    ↓
+/usr/bin/cargo (6 字节软链) → /usr/bin/rustup (proxy)
+    ↓                              ↓
+   判断当前激活工具链: stable-x86_64-unknown-linux-gnu
+    ↓
+转发到 ~/.rustup/toolchains/stable-.../bin/cargo (42MB 真身)
+```
+
+| 组件 | 来源 | 位置 |
+|------|------|------|
+| **rustup** | Debian `apt` 仓库 | `/usr/bin/rustup` |
+| **rustc** | Rust 官方 (rustup 下载) | `~/.rustup/toolchains/stable-.../bin/rustc` |
+| **cargo** | Rust 官方 (rustup 下载) | `~/.rustup/toolchains/stable-.../bin/cargo` |
+| **clippy** | Rust 官方 (rustup 下载) | `~/.rustup/toolchains/stable-.../bin/clippy-driver` |
+| **rustfmt** | Rust 官方 (rustup 下载) | `~/.rustup/toolchains/stable-.../bin/rustfmt` |
+
+**为什么用这种两层结构？**
+
+- **多版本切换**：`rustup default nightly` 一秒切，`rustup default 1.80` 复现老版本 bug
+- **交叉编译**：`rustup target add aarch64-unknown-linux-gnu` 一条命令加 ARM 目标
+- **组件管理**：`rustup component add clippy` 自动匹配工具链版本，不会版本错配
+- **升级简便**：`rustup update` 全部更新，不依赖发行版包管理器的更新节奏
+
+```bash
+rustup update              # 升级到最新 stable
+rustup toolchain list      # 查看已装工具链
+rustup component list      # 查看已装组件
+rustup show                # 当前激活状态
+```
 
 ## 开发
 
@@ -89,4 +130,25 @@ cd web && npm run dev
 
 ## License
 
-MIT
+Licensed under either of
+
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
+- MIT license ([LICENSE-MIT](LICENSE-MIT))
+
+at your option.
+
+### 贡献授权
+
+提交 Pull Request 即表示你同意将你的贡献以 MIT + Apache-2.0 双协议授权给本项目。该授权是**永久的、不可撤销的**。
+
+项目维护者保留将贡献代码以其他许可证（包括商业许可证）另行分发的权利，用于官方闭源增值服务。这不会影响开源版本——社区版永远以 MIT + Apache-2.0 开源。详见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+### 商业化
+
+本项目协议支持多种商业模式：打包发售、上架应用商店（App Store / Google Play）、官方闭源企业版、第三方闭源客户端（无需授权）、第三方 SaaS 等。详见 [COMMERCIAL.md](COMMERCIAL.md)。
+
+> ⚠️ **商标声明**：代码可以自由使用，但 "云阁 Yunge" 名称和 logo 受商标保护。第三方上架应用商店**必须改名**，不能冒用官方名称。详见 [TRADEMARK.md](TRADEMARK.md)。
+
+## 安全
+
+发现安全漏洞请**不要公开报告**——提交 [私密安全通告](https://github.com/aaro-n/yunge/security/advisories/new)。详见 [SECURITY.md](SECURITY.md)。
