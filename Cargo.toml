@@ -36,7 +36,7 @@ chrono = { version = "0.4", features = ["serde"] }
 
 # ===== 阶段 3: 认证 =====
 uuid = { version = "1", features = ["v4", "serde"] }
-bcrypt = "0.15"
+bcrypt = "0.19"
 jsonwebtoken = "9"
 dotenvy = "0.15"
 
