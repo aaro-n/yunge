@@ -299,10 +299,9 @@
 
 ### 2.2 执行搜索（OPDS 1.2）
 
-> **查询格式**：本项目客户端（Web WASM / Flutter FFI）在发送前用 jieba-rs 分词，
-> 将 `"人工智能"` 转为 `"人工 智能"`（空格分隔）后发送。服务端直接走 LIKE/tsvector/Tantivy 索引路径。
-> 第三方 OPDS 客户端不做分词 → 服务端自动降级：先尝试按空格拆词，
-> 词数 ≥2 走索引路径，=1 走 `raw_text LIKE '%原文%'` 兜底。
+> **查询契约**：客户端提交用户输入的原始查询（例如 `q=人工智能`），不要求 Web、Flutter 或第三方 OPDS 客户端预先分词。服务端根据部署时选定的搜索后端与 tokenizer，对索引文本和查询使用兼容的规范化规则。查询是否含空格不得作为选择索引或正确性降级的判据。前端分词若保留，只能是可选 UI 优化，不能改变 API 语义。
+
+> 当前仓库尚未实现 OPDS 正文搜索；此处是目标 API 契约。当前已实现搜索仅位于 `GET /api/v1/documents/search`，且只搜索书名/作者。完整搜索后端和 CJK 方案见 `05-分词搜索方案.md`。
 
 - **GET** `/opds/catalog/search?q=人工%20智能&page=1&limit=20`
 - **Accept**: `application/atom+xml`

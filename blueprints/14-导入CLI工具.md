@@ -61,7 +61,9 @@ CLI 处理服务端**做不了或做不好**的场景。服务端只处理能力
 
 ---
 
-## 二-B、服务端处理模式（jieba-rs 加载策略）
+## 二-B、历史方案：服务端 Jieba 加载策略（非当前架构决策）
+
+> **状态校正（2026-11-16）**：本节及“resident daemon”续节是旧的应用层 Jieba 方案，不能与 `05-分词搜索方案.md` 的在线搜索后端方案同时视为当前实现。当前拟由 PG tokenizer/扩展或第三方搜索引擎处理在线分词；Rust 默认只做 adapter/索引同步。仅当未来 ADR 明确选择应用层 tokenizer，并需要生成离线规范化导出文本时，才重新评估本节流程。
 
 > **前提澄清**：服务端**永远不唤起 CLI 作为子进程**。服务端只做两件事：
 > 1. in-process 处理（`pdf-extract` + `jieba-rs`，都编译在 `book-server` 二进制里）
@@ -341,7 +343,7 @@ AI 极容易写出以下错误代码：
 正确做法：
   ✅ 每读完一个 tar::Entry 立即处理，内存中始终只有当前条目数据
   大文件（pages/*.pdf）→ 流式 PUT S3，不落盘
-  文本文件（pages-text/*.tsv）→ read_to_string(几KB) → INSERT PG，用完即弃
+    文本文件（pages-text/*.tsv）→ read_to_string(几KB) → 保存/交给索引流水线，用完即弃
 ```
 
 ### 文件结构
@@ -361,8 +363,8 @@ AI 极容易写出以下错误代码：
 │   page_001.pdf
 │   ...
 │
-├── pages-text/                ← 逐页分词 ★ TSV 格式，一页一文件
-│   001.tsv                     ← 第一页：raw_text\tsegmented_text
+├── pages-text/                ← 逐页文本 TSV，一页一文件
+│   001.tsv                     ← 第一页：raw_text（唯一必需字段）+ 可选 normalized_text
 │   002.tsv                     ← 每页一行，tab 分隔
 │   ...
 │
@@ -383,17 +385,17 @@ AI 极容易写出以下错误代码：
 |------|:---:|:---:|:---:|
 | JSON 包全文（旧） | 1-5MB | 1 | ❌ 一个 JSON 解析全部页 |
 | `.txt` + `.seg` 分文件 | <1KB | 402 | ⚠️ 每页 2 次 I/O |
-| **TSV 每页一个文件** ✅ | <1KB | 202 | ✅ 每页 1 次 I/O，客户端直接 `split_once('\t')` |
+| **TSV 每页一个文件** ✅ | <1KB | 202 | ✅ 逐页读写；原文唯一必需，规范化文本可选（附来源/版本 metadata） |
 
-TSV 对客户端 SQLite 导入最友好：
+TSV 对逐页内容导入/归档简单；客户端可使用原文做 SQLite LIKE 搜索。原文是唯一必需字段，规范化文本可以不导出；若导出，须附上生成来源及版本 metadata：
 ```bash
 # 001.tsv 内容
-第一章  科学边界\n三体问题  至今 没有 解决 ...\t第一章 科学 边界 三体 问题 至今 没有 解决 ...
+第一章 科学边界 三体问题 至今没有解决 ...\t第一章 科学 边界 三体 问题 至今 没有 解决 ...
 
 # 客户端处理（一行）
 let tsv = std::fs::read_to_string("001.tsv")?;
-let (raw, seg) = tsv.split_once('\t')?;
-// raw → 原始文本展示 | seg → SQLite INSERT 用于离线搜索
+let (raw, normalized) = tsv.split_once('\t').unwrap_or((tsv.as_str(), ""));
+// raw → 唯一必需字段；normalized → 可选规范化导出文本，导出时须附来源/版本 metadata
 ```
 
 ### package.json 结构（瘦身版）
@@ -401,7 +403,7 @@ let (raw, seg) = tsv.split_once('\t')?;
 ```
 三体.bookpkg
 │
-├── package.json               ← 元数据 + 分页内容 + 分词结果
+├── package.json               ← 元数据、分页/章节清单及内容 schema 信息
 │
 ├── original.epub              ← 整本原件（备份 / 客户端离线阅读）
 │
@@ -534,7 +536,7 @@ CLI 的目标是**处理任何语言**。策略自动检测，用户无需手动
       ▼
 ┌─ 自动检测 ──────────────────────────────┐
 │                                         │
-│  CJK (中/日/韩)     → jieba-rs 分词     │
+│  中文（zh）          → 评估 Jieba 分词；其他 CJK 单独验证 │
 │  含空格 (英/俄/阿…)  → split_whitespace  │
 │  其余所有语言        → Unicode 单词边界   │
 │                                         │
@@ -544,13 +546,13 @@ CLI 的目标是**处理任何语言**。策略自动检测，用户无需手动
 
 | 策略 | 触发条件 | 示例语言 | 实现 |
 |------|---------|---------|------|
-| **jieba-rs** | 语言标记为 `zh`/`ja`/`ko` 或自动检测为 CJK | 中文、日文、韩文 | `jieba.cut(text, true)` |
+| **jieba-rs** | 语言标记为 `zh` 时作为中文候选 | 中文候选实现；不可据此承诺日文、韩文质量 | `jieba.cut(text, true)`，以项目语料验证 |
 | **空格切分** | 文本包含空格字符 | 英文、法语、俄文、**阿拉伯文**、希伯来文等 | `text.split_whitespace()` |
 | **Unicode 单词边界** | 兜底：非 CJK 且无空格 | 泰语、高棉语、老挝语、缅甸语、**任何未知语言** | `UnicodeSegmentation::split_word_bounds()` |
 
 > **阿拉伯语**：本身按空格分隔词，自动命中策略 2。前端不需要任何处理。
 > **泰语/高棉语等**：自动命中策略 3。前端用 `Intl.Segmenter` 浏览器原生 API。
-> **任何未知语言**：策略 3 兜底。`split_word_bounds()` 基于 Unicode 标准 Annex #29，覆盖所有定义了单词边界的文字系统。
+> **任何未知语言**：策略 3 兜底。Unicode 单词边界只是通用边界规则，不等于词法分词或该语言的高质量搜索支持；需按目标语言单独测试。
 
 ---
 

@@ -1,7 +1,8 @@
 # 🏗️ 云阁 Yunge — 开发进度
 
-> 更新时间: 2026-07-16
-> 蓝图参考: `blueprints/52-MVP最小可运行计划.md`
+> 更新时间: 2026-11-16
+> 历史计划参考: `blueprints/52-MVP最小可运行计划.md`（未按当前代码状态重排，不是当前执行清单）
+> 状态口径：此文记录代码已实现项；蓝图的“完成”只代表设计材料，不代表功能交付。
 
 ---
 
@@ -77,7 +78,7 @@
 - [x] 首页 HomePage（AuthGuard 保护，未登录自动跳转 /login）
 - [x] 书架 LibraryPage + BookCard + BookGrid（分页/添加表单/响应式网格）
 - [x] 书详情 BookDetailPage（查看/编辑/删除）
-- [x] 搜索 SearchPage（标题/作者模糊搜索）
+- [x] 搜索 SearchPage（SQLite 标题/作者 `LIKE` 搜索；不是正文全文搜索或 CJK 分词搜索）
 - [x] 设置 SettingsPage（账户信息/退出登录）
 - [x] 阅读器骨架 ReaderPage（Phase 2 集成 react-pdf）
 - [x] SPA 生产模式路由回退修复
@@ -121,7 +122,7 @@
 | 模块 | 蓝图 |
 |------|------|
 | PDF 文字提取 | `21-PDF处理实现.md` |
-| 全文搜索（jieba-rs + Tantivy） | `05-分词搜索方案.md` |
+| 正文全文/CJK 搜索（后端与 tokenizer 待 ADR/PoC） | `05-分词搜索方案.md` |
 | W3C Web Annotation 标注 | `25-WebAnnotation验证方案.md` |
 | CRDT 同步（Automerge） | `42-CRDT冲突解决.md` |
 | KOReader/Kobo 兼容 | `29-第三方阅读器兼容方案.md` |

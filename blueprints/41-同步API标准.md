@@ -4,6 +4,7 @@
 > **核心标准**：**W3C Web Annotation** + **OPDS Progression 草案**。前者定义标注/高亮/书签的数据模型，后者定义阅读进度的交换格式。
 > **辅助实现**：Readium Locator 用于内部位置定位（被 W3C Annotation 的 `target` 和 OPDS Progression 的 `locator` 字段引用），开发者无需直接操作 Locator 结构。
 > **版本**：`v1`（`/api/v1/` 前缀）
+> **⏸ 正文搜索接口冻结（2026-11-16）**：`POST /api/v1/search` 的检索能力仍待 3 项决策（见 `54-搜索架构ADR与PoC.md` §14）；**内容同步契约（`raw_text` 下发）已定，不受影响**。
 > **参考基准**：
 > - [w3c/web-annotation](https://github.com/w3c/web-annotation) `model/wd/index.html` — W3C Web Annotation 规范
 > - [opds-community/drafts](https://github.com/opds-community/drafts.git) `opds-progression-1.0.md` — OPDS Progression 草案
@@ -1006,8 +1007,17 @@ async function fullSync(since: string) {
 
 ## 十、客户端数据下载
 
-> **场景**：Flutter 客户端需要分词内容用于本地 SQLite 离线搜索。
-> 客户端可自行用 jieba-rs FFI 分词，也可从服务端下载已分词的内容。互为兜底。
+> **✅ 终态契约（2026-11-16 二次修订，见 54 号 ADR D5/D20/D51/D55）**
+>
+> Flutter 同步每个 chunk 的 `raw_text` + 定位信息 + `contentRevision` + normalizer/chunking 版本。
+> **客户端用 Dart bigram 纯函数**本地生成索引文本并写入 SQLite FTS5；**不下载派生文本**（`search_text` 不下发）。`word_text` 已随 D51 永久删除，D35「同步派生文本」路径不再存在。
+> 离线默认语义 = **短语/词组**，与在线一致（`MATCH '"a b c"'`）。
+> PG `tsvector`/GIN 及任何第三方搜索内部倒排索引**从不**作为同步格式（既是实现细节，也是体积灾难）。
+> 在线 API 始终提交原始查询；客户端不上传分词结果。
+>
+> ⚠️ **在线可升级不影响本契约**（D51）：服务端升到 L2（PG 插件）或 L3（第三方引擎）时，切分在 PG 进程/独立服务里，**同步内容与客户端索引完全不变**。这是「客户端独立」的核心收益。
+>
+> 正文搜索与本节同步接口当前尚未实现。
 
 ### 全量下载
 
@@ -1016,6 +1026,8 @@ GET /api/v1/documents/{id}/content.tar.gz
   → 服务端 streaming 打包 S3 content/*.tsv → tar.gz → 200
 ```
 
+内容包**只包含原文与元数据**——不包含任何派生分词文本。客户端本地生成 bigram。
+
 **响应**：`Content-Type: application/gzip`，`Cache-Control: private, max-age=3600`
 
 客户端处理：
@@ -1023,15 +1035,16 @@ GET /api/v1/documents/{id}/content.tar.gz
 final response = await http.get('/api/v1/documents/$docId/content.tar.gz');
 final archive = tar.Reader(GZipDecoder(response.bodyBytes));
 for (final entry in archive) {
-  final tsv = utf8.decode(await entry.contents);
-  final parts = tsv.split('\t');
-  final raw = parts[0], seg = parts[1];
-  await db.insert('document_content', {
-    'document_id': docId,
-    'page_num': int.parse(entry.name.replaceAll('.tsv', '')),
+  final raw = utf8.decode(await entry.contents);   // 单列：仅原文
+  final locator = entry.name.replaceAll('.txt', '');
+  final id = await db.insert('pages', {
+    'book_id': docId,
+    'locator': locator,
     'raw_text': raw,
-    'segmented_text': seg,
   });
+  // 本地生成索引文本 → FTS5（写完即丢弃该串，不落盘）
+  final searchText = bigramTokens(raw).join(' ');
+  await db.insert('pages_fts', {'rowid': id, 'search_text': searchText});
 }
 ```
 

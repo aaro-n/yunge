@@ -67,7 +67,7 @@ React 19 + TypeScript 5.7
 │     `src/index.ts` — `fetchEventSource(url, { headers, signal, onmessage })`
 ├── 拖拽上传: react-dropzone（零样式，仅 hooks）
 ├── 表单: react-hook-form + zod
-└── 分词: jieba-rs WASM（Web Worker 内运行，不卡主线程）★
+└── 搜索：提交原始查询；后端负责规范化和索引查询。客户端 Jieba WASM 不作为 MVP 依赖或容量预算前提；输入辅助如需采用，另行评估
 ```
 
 ### 2.3 为什么是这些？
@@ -129,7 +129,7 @@ web/
     │   └── queries/              # TanStack Query hooks
     │       ├── documents.ts      # useDocuments, useDocument, useUpload, useRename, useDelete
     │       ├── annotations.ts    # useAnnotations, useCreateAnnotation
-    │       ├── search.ts         # useSearch（含 jieba-rs WASM 分词）
+    │       ├── search.ts         # useSearch（发送原始查询）
     │       ├── progression.ts    # useSaveProgression
     │       └── auth.ts           # useLogin, useRegister, useCurrentUser
     │
@@ -150,7 +150,7 @@ web/
     │   ├── search/               # 搜索（路径 /search）
     │   │   ├── SearchPage.tsx
     │   │   ├── SearchBar.tsx     # 搜索框
-    │   │   └── segment.ts        # jieba-rs WASM 封装 + 降级逻辑
+    │   │   └── segment.ts        # 可选的搜索输入辅助（不得改写 API 契约）
     │   ├── book-detail/          # 书详情（路径 /books/:id）
     │   │   └── BookDetailPage.tsx # 元数据 + 页码 + 标注列表
     │   ├── annotation/           # 标注管理
@@ -242,11 +242,11 @@ function RequireAdmin({ children }: { children: React.ReactNode }) {
 | `/register` | 注册页 | 邮箱 + 用户名 + 密码 |
 | `/` | 首页 | 最近阅读（封面 + 进度条）、快捷搜索、简单统计 |
 | `/library` | 书架 | 分页网格（缩略图 + 标题）、排序、上传按钮 |
-| `/search` | 搜索 | 搜索框（WASM 分词）、结果列表（含页码命中片段） |
+| `/search` | 搜索 | 提交原始查询；当前实现仅书名/作者检索，正文片段功能待全文搜索落地 |
 | `/books/:id` | 书详情 | 元数据、页码列表、标注列表 |
 | `/read/:id` | 阅读器 | PDF 渲染、翻页、高亮/注释（详见 §六） |
 | `/settings` | 设置 | 修改密码、API Key 管理、主题切换 |
-| `/admin` | 管理 | 自定义词典、搜索配置 |
+| `/admin` | 管理 | 仅展示已经实现且经过权限保护的管理功能；未实现 tokenizer/backend 前不提供切换 UI |
 
 ---
 
@@ -745,45 +745,21 @@ Koodo Reader src/components/             本项目对应位置
 
 ## 八、搜索方案
 
-### 8.1 jieba-rs WASM 前端分词
+### 8.1 搜索请求契约
 
-> 方案详见 `05-分词搜索方案.md`。前端用 WASM 分词，服务端零分词依赖。
+Web 在线搜索直接发送原始查询文本，由服务端按部署时选择的搜索后端和 tokenizer 规范化及查询。Web 不加载 Jieba WASM 作为必需依赖；任何客户端侧分词只允许作为不改变 API 查询语义的可选输入辅助。
 
 ```typescript
-// src/features/search/segment.ts ★ 必须在 Web Worker 中运行
-// jieba-rs WASM 的词典加载 3-5MB，主线程加载会导致页面首次搜索卡顿
-
-// segment.worker.ts — Worker 文件
-importScripts('../lib/jieba_rs.js');  // jieba-rs WASM
-
-self.onmessage = (e: MessageEvent<string>) => {
-  const input = e.data;
-  if (!/[一-龠]/.test(input)) { self.postMessage(input); return; }
-  try {
-    const words = cut(input);  // jieba-rs 的 cut 函数
-    self.postMessage(words.join(' '));
-  } catch {
-    self.postMessage(input);   // WASM 失败 → 服务端 LIKE 兜底
-  }
-};
-
-// segment.ts — 主线程调用
-let worker: Worker | null = null;
-
-export function segmentQuery(input: string): Promise<string> {
-  if (!/[一-龠]/.test(input)) return Promise.resolve(input);
-
-  if (!worker) worker = new Worker(new URL('./segment.worker.ts', import.meta.url));
-
-  return new Promise((resolve) => {
-    const id = setTimeout(() => resolve(input), 3000);  // 3 秒超时降级
-    worker!.onmessage = (e) => { clearTimeout(id); resolve(e.data); };
-    worker!.postMessage(input);
-  });
+// 将用户输入原样提交；后端负责权限过滤、规范化、搜索和稳定分页。
+export async function searchDocuments(rawQuery: string) {
+  const params = new URLSearchParams({ q: rawQuery });
+  return api.get(`/api/v1/search?${params.toString()}`);
 }
 ```
 
-> **参考代码实现**: [`../reference/reference-code/frontend_wasm_worker.ts`](../reference/reference-code/frontend_wasm_worker.ts)
+> 当前项目实际仅有书名/作者搜索 `GET /api/v1/documents/search`，正文搜索路由尚未实现；上例是未来正文搜索契约，不应视为现有 endpoint。
+
+> 搜索 API 接收原始查询；历史 WASM worker 示例不作为当前实现要求。
 
 ### 8.2 SearchBar 组件
 
@@ -794,9 +770,8 @@ export function SearchBar() {
   const [query, setQuery] = useState('');
   const navigate = useNavigate();
 
-  async function handleSearch() {
-    const segmented = await segmentQuery(query);
-    navigate(`/search?q=${encodeURIComponent(segmented)}`);
+  function handleSearch() {
+    navigate(`/search?q=${encodeURIComponent(query)}`);
   }
 
   return (
@@ -847,7 +822,6 @@ export function SearchBar() {
     "@tanstack/react-query": "^5.0.0",
     "@tanstack/react-virtual": "^3.0.0",
     "openapi-fetch": "^0.13.0",
-    "jieba-rs": "^0.7.0",
     "lucide-react": "^0.400.0"
   },
   "devDependencies": {
@@ -888,7 +862,6 @@ export default defineConfig({
       output: {
         manualChunks: {
           'pdf': ['react-pdf', 'pdfjs-dist'],      // PDF 渲染单独分片，按需加载
-          'jieba': ['jieba-rs'],                    // WASM 分词单独分片
         },
       },
     },
@@ -1099,7 +1072,7 @@ tower-http = { version = "0.6", features = ["fs"] }
 | 登录/注册 | LoginPage, RegisterPage |
 | 书架展示 | LibraryPage（缩略图网格 + 分页） |
 | PDF 阅读器 | ReaderPage（预览图 + react-pdf 替换） |
-| 简单搜索 | SearchPage（WASM 分词） |
+| 简单搜索 | SearchPage（原始查询；当前仅元数据搜索） |
 | 书详情 | BookDetailPage |
 | 文件上传 | LibraryPage 上传按钮 |
 
@@ -1127,10 +1100,10 @@ tower-http = { version = "0.6", features = ["fs"] }
 
 | 指标 | 目标 | 方案 |
 |------|------|------|
-| 首页加载 | <2s | Vite code-split，`pdf`/`jieba` 懒加载 |
+| 首页加载 | <2s | Vite code-split，PDF 阅读器按需加载 |
 | 翻页响应 | <200ms | 预览图秒开，PDF 后台替换 |
 | 书架 1000 本书 | <100ms 渲染 | @tanstack/virtual 虚拟滚动 |
-| 搜索响应 | <500ms | WASM 前端分词 + 服务端 tsvector/Tantivy |
+| 搜索响应 | 目标值，需基准验证 | 原始查询 API；目标 backend/tokenizer 未定，当前仅元数据 LIKE |
 | 打包体积 | <500KB（首屏） | shadcn/ui 按需引入，不装大型 UI 库 |
 
 ---
@@ -1140,7 +1113,7 @@ tower-http = { version = "0.6", features = ["fs"] }
 | 文档 | 相关内容 | 本文档补充 |
 |------|---------|-----------|
 | `03-技术架构.md` | React Web 客户端层 | 完整技术栈 + 项目结构 |
-| `05-分词搜索方案.md` | WASM 前端分词 | SearchBar 组件 + segmentQuery |
+| `05-分词搜索方案.md` | 服务端规范化、客户端发原始查询 | 正文搜索尚未实现；不要求 SearchBar 分词 |
 | `07-API接口定义.md` | 所有 API 端点 | fetch 封装 + useApi hook |
 | `15-认证与安全.md` | Session + CSRF | authStore + CSRF token 读取 |
 | `16-S3存储方案.md` | 签名 URL + /files 代理 | ReaderPage 两层渲染 + 302 处理 |

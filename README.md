@@ -49,7 +49,7 @@ cargo run
 
 | 层 | 技术 |
 |----|------|
-| 后端 | Rust 1.80+ / Axum 0.7 / SQLx 0.8 / SQLite |
+| 后端 | Rust 1.80+ / Axum 0.7 / SQLx 0.9 / SQLite |
 | 前端 | React 19 / TypeScript 5.7 / Vite 6 / Tailwind CSS 3 |
 | 认证 | JWT HS256 + bcrypt cost=12 |
 | 质量 | color-eyre / tracing-error / clippy (deny unwrap) |
@@ -121,7 +121,7 @@ cd web && npm run dev
 │   ├── db/migrations/  # SQL 迁移
 │   └── util/           # 工具（JWT/错误）
 ├── web/                # React 前端
-├── blueprints/         # 54 份设计蓝图
+├── blueprints/         # 53 份编号设计蓝图（另含历史上下文/汇总文件）
 ├── reference/          # 参考代码
 ├── .cargo/config.toml  # ★ 镜像加速
 ├── .env.example        # 配置模板

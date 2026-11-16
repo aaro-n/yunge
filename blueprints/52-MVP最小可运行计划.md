@@ -3,6 +3,7 @@
 > **定位**：在 51 份设计文档的基础上，制定一份「先跑起来」的最小代码计划。只写能编译、能运行、能证明架构正确的代码，其余全部留好扩展槽。
 > **原则**：每行代码都要有存在的理由，每省略一行代码都要有明确的扩展点。
 > **更新日期**：2026-07-15
+> **状态**：历史计划（2026-11-16 校正）。仓库当前已超出本文设定的起步阶段，本文的文件数、阶段、SQLite/PG 切换假设和任务清单未经重排；不得视为当前执行计划。当前基线与下一步以 `26-开发路线图.md`、`PROGRESS.md` 和架构 ADR 为准。
 
 ---
 
@@ -30,7 +31,7 @@
 | Redis (`infrastructure/redis.rs`) | 需要 Redis 服务，MVP 可以不依赖 | `infrastructure/redis.rs` 已声明 trait | Phase 2 |
 | S3 (`infrastructure/s3.rs`) | 需要 MinIO/S3 服务 | `infrastructure/s3.rs` 已声明 trait | 第 3 周 |
 | EventBus (`infrastructure/event_bus.rs`) | MVP 不需要副作用 | `infrastructure/event_bus.rs` 已声明 struct | Phase 2 |
-| 分词搜索 (`util/segment.rs`, `service/search_service.rs`) | 需要 jieba-rs + 搜索索引 | 文件路径已预留 | 第 3 周 |
+| 正文全文搜索与 CJK 规范化 | 需要先决定数据库、backend/tokenizer 并建立真实集成测试 | 当前仅 SQLite 标题/作者 LIKE；正文搜索未实现 | 后续独立阶段，见 05 |
 | OpenAPI/Swagger (`openapi/`) | utoipa 宏增加编译时间 | `openapi/mod.rs` 已声明 ApiDoc | 第 2 周 |
 | CSRF 中间件 | MVP 先不防 CSRF | `middleware/csrf.rs` 已预留 | Phase 2 |
 | 限流中间件 | MVP 不需要 | `middleware/rate_limit.rs` 已预留 | Phase 2 |

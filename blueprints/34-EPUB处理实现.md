@@ -1,7 +1,7 @@
 # EPUB 处理实现 — epub-rs + 章节切分 + CFI 生成
 
 > **定位**：服务端 EPUB 处理仅做**章节提取 + 纯文本提取 + 分词**，不渲染、不生成 CFI 给阅读器。
-> **架构**：服务端提取文字 → jieba-rs 分词 → 存入 PG；前端用 epub.js / Readium 渲染。
+> **目标架构**：服务端提取文字并保存原文；选定的 PG tokenizer/搜索扩展或第三方搜索引擎负责在线索引及原始查询处理，Rust 负责 adapter 与索引同步。可另生成有来源/版本元数据的规范化文本供 SQLite 离线同步；默认客户端对原文做简单 LIKE，不要求分词。当前正文搜索未实现。
 > **内存预算**：≤ 30MB（比 PDF 文本提取更轻）
 > **参考基准**：
 > - [gotson/komga](https://github.com/gotson/komga) `komga/src/main/kotlin/org/gotson/komga/domain/model/Book.kt` — EPUB 章节切分 + 元数据提取（Kotlin）
