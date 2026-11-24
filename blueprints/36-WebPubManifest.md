@@ -538,8 +538,8 @@ pub async fn get_publication(
 let opds2 = Router::new()
     .route("/opds/v2/catalog", get(opds_handler::catalog_v2))
     .route("/opds/v2/catalog/search", get(opds_handler::search_v2))
-    .route("/opds/v2/publication/{id}", get(webpub_handler::get_publication))
-    .route("/opds/v2/publication/{id}/manifest",
+    .route("/opds/v2/publication/:id", get(webpub_handler::get_publication))
+    .route("/opds/v2/publication/:id/manifest",
 
     // 基于 r2-streamer-js 的实践，增加 ETag 缓存和资源预取 (Prefetch) Link 头
     let manifest_json = serde_json::to_string(&manifest)?;

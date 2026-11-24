@@ -1,7 +1,7 @@
-# EPUB 处理实现 — epub-rs + 章节切分 + CFI 生成
+# EPUB 处理实现 — 章节解析 + 原文提取 + CFI 生成
 
-> **定位**：服务端 EPUB 处理仅做**章节提取 + 纯文本提取 + 分词**，不渲染、不生成 CFI 给阅读器。
-> **目标架构**：服务端提取文字并保存原文；选定的 PG tokenizer/搜索扩展或第三方搜索引擎负责在线索引及原始查询处理，Rust 负责 adapter 与索引同步。可另生成有来源/版本元数据的规范化文本供 SQLite 离线同步；默认客户端对原文做简单 LIKE，不要求分词。当前正文搜索未实现。
+> **定位**：服务端 EPUB 处理仅做**章节解析与原文提取**，不渲染、不生成 CFI 给阅读器，也不承担在线搜索分词。
+> **目标架构**：保存章节原文及资源定位；在线搜索索引和查询分析由选定的 PostgreSQL 搜索能力或第三方搜索引擎负责。Rust 负责权限、任务协调和适配。MVP 不承诺离线正文搜索；当前正文搜索未实现。
 > **内存预算**：≤ 30MB（比 PDF 文本提取更轻）
 > **参考基准**：
 > - [gotson/komga](https://github.com/gotson/komga) `komga/src/main/kotlin/org/gotson/komga/domain/model/Book.kt` — EPUB 章节切分 + 元数据提取（Kotlin）
@@ -11,7 +11,7 @@
 > - [edrlab/r2-streamer-js](https://github.com/edrlab/r2-streamer-js) `src/parser/` + `src/http/server.ts` — Publication Server 的 JS 参考实现（流式解包）
 > - [janeczku/calibre-web](https://github.com/janeczku/calibre-web.git) `cps/editbooks.py` — MOBI→EPUB 转换
 > - **[53-技术吸收与溯源指南.md](./53-技术吸收与溯源指南.md)** — Kavita CSS 强隔离与双层宽容模式在服务端的集成设计
-> **更新日期**：2026-07-16
+> **更新日期**：2026-11-18
 
 ---
 
@@ -25,7 +25,7 @@
 | 提取封面 | `epub` + `image` | ~10MB |
 | 提取目录 (TOC) | `epub` | ~2MB |
 | 提取纯文本 | `scraper` + `quick-xml` | ~15MB |
-| 分词 | `jieba-rs` | ~10MB |
+| 在线搜索分词/分析 | 选定的 PG 搜索能力或第三方引擎 | 不在 EPUB parser/CLI 中执行 |
 | 存入 PG | `sqlx` | ~5MB |
 
 ### 服务端不做（交给前端）
@@ -62,8 +62,8 @@ quick-xml = "0.36"     # XML 解析（提取 metadata）
 # 图像处理（封面）
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 
-# 分词
-jieba-rs = "0.7"
+# 搜索 tokenizer/analyzer 由部署所选的 PostgreSQL 搜索能力或第三方引擎提供；
+# EPUB parser 只产出原文和章节资源定位。
 ```
 
 ---
@@ -124,10 +124,8 @@ pub struct EpubChapter {
     pub media_type: String,
     /// 章节标题（来自 nav.xhtml / toc.ncx）
     pub title: Option<String>,
-    /// 提取的纯文本（去 HTML 标签后）
-    pub plain_text: String,
-    /// 分词结果（空格分隔）
-    pub segmented_text: String,
+    /// 章节原文（去 HTML 标签后的纯文本）；在线搜索索引由所选后端建立。
+    pub raw_text: String,
     /// 字符数（用于统计）
     pub char_count: u32,
 }
@@ -158,11 +156,10 @@ pub enum EpubType {
 
 use crate::domain::epub::*;
 use epub::doc::EpubDoc;
-use jieba_rs::Jieba;
 use std::path::Path;
 use std::io::Read;
 
-pub fn process_epub(path: &Path, jieba: &Jieba) -> Result<ProcessedEpub, AppError> {
+pub fn process_epub(path: &Path) -> Result<ProcessedEpub, AppError> {
     // 1. 打开 EPUB
     let mut doc = EpubDoc::new(path)
         .map_err(|e| AppError::Internal(format!("EPUB 打开失败: {}", e)))?;
@@ -171,7 +168,7 @@ pub fn process_epub(path: &Path, jieba: &Jieba) -> Result<ProcessedEpub, AppErro
     let metadata = extract_metadata(&mut doc);
 
     // 3. 提取章节
-    let chapters = extract_chapters(&mut doc, jieba)?;
+    let chapters = extract_chapters(&mut doc)?;
     let total_chars: u32 = chapters.iter().map(|c| c.char_count).sum();
 
     if chapters.is_empty() {
@@ -183,12 +180,12 @@ pub fn process_epub(path: &Path, jieba: &Jieba) -> Result<ProcessedEpub, AppErro
         });
     }
 
+    let chapter_count = chapters.len() as u32;
     Ok(ProcessedEpub {
         metadata,
-        chapter_count: chapters.len() as u32,
         chapters,
         total_chars,
-        epub_type: EpubType::TextLayer { chapter_count: chapters.len() as u32 },
+        epub_type: EpubType::TextLayer { chapter_count },
     })
 }
 ```
@@ -213,12 +210,12 @@ fn extract_metadata(doc: &mut EpubDoc) -> EpubMetadata {
 }
 ```
 
-### 4.4 章节提取 + 纯文本 + 分词
+### 4.4 章节提取与原文保存
 
 ```rust
 // src/epub/extract.rs (续)
 
-fn extract_chapters(doc: &mut EpubDoc, jieba: &Jieba) 
+fn extract_chapters(doc: &mut EpubDoc)
     -> Result<Vec<EpubChapter>, AppError> {
     let mut chapters = Vec::new();
     let spine_len = doc.get_num_pages();
@@ -242,9 +239,6 @@ fn extract_chapters(doc: &mut EpubDoc, jieba: &Jieba)
             continue;
         }
 
-        // 分词
-        let segmented = jieba.cut(&plain_text, true).join(" ");
-
         // 章节元数据
         let id = doc.get_current_id().unwrap_or_else(|| format!("chapter_{}", idx));
         let href = doc.get_current_href().unwrap_or_default();
@@ -256,8 +250,7 @@ fn extract_chapters(doc: &mut EpubDoc, jieba: &Jieba)
             media_type: mime,
             title: None, // 后续从 nav.xhtml/toc.ncx 解析
             char_count: plain_text.chars().count() as u32,
-            plain_text,
-            segmented_text: segmented,
+            raw_text: plain_text,
         });
 
         idx += 1;
@@ -446,15 +439,25 @@ fn find_cover_meta(doc: &EpubDoc) -> Option<String> {
 
 #### 4.9.1 算法原理
 
-参考 `readium/r2-shared-js`，`positions` 的生成算法如下：
+> 🔴 **已按 Readium 官方实现纠正**（原文「拼接全书 plain_text 后按 2048 字节切分」是错的）。
+> 权威依据：`readium/swift-toolkit` →
+> `Sources/Streamer/Parser/EPUB/Services/EPUBPositionsService.swift`
+> （`ReflowableStrategy.recommended = archiveEntryLength(pageLength: 1024)`），
+> 以及 <https://github.com/readium/architecture/issues/123>。
 
-1.  **连接内容**: 将 EPUB `readingOrder`（阅读顺序）中的所有 XHTML 文件，按顺序拼接成一个巨大的虚拟字符串。
-2.  **分割定位点**: 以一个固定的**字符长度**（`positionLocator.bytesPerPosition`，Readium 默认为 `1024` 或 `2048` 字节）为步长，对这个虚拟字符串进行切片。**每个切片的起始点就是一个 position**。
-3.  **记录元数据**: 对于每个 `position`，记录以下信息：
-    *   `href`: 该 `position` 所在的 XHTML 文件的路径。
-    *   `progression`: 该 `position` 在**当前 XHTML 文件内**的进度百分比（0.0 ~ 1.0）。
-    *   `totalProgression`: 该 `position` 在**整本书**的进度百分比（0.0 ~ 1.0）。
-    *   `title`: (可选) 该 `position` 所在的章节标题。
+正确算法：
+
+1.  **逐资源独立计算**：`positions` 按 `readingOrder` 中的**每个资源（XHTML 章节）独立**计算，
+   绝不跨文件拼接。
+2.  **用归档字节长度**：取该资源在 ZIP 中的**原始归档长度**（`entryLength`，
+    即未解压时的长度；也就是 `archive.properties.entryLength`），
+    而非解压后的 HTML 字符数、也不是去标签后的纯文本长度。
+3.  **每 1024 字节一个 position**：
+    `count = max(1, ceil(entryLength / 1024.0))`。
+    - 固定版式（`layout = pre-paginated`）资源**恒为 1 个 position**。
+4.  **position 全局 1 基递增**：跨资源累加，`totalProgression = (position - 1) / totalCount`，
+    其中 `totalCount = Σ count`。
+5.  资源内的 `progression = i / count`（i 从 0 开始）。
 
 #### 4.9.2 Rust 实现要点
 
@@ -464,72 +467,52 @@ fn find_cover_meta(doc: &EpubDoc) -> Option<String> {
 use crate::domain::webpub::WebPubPosition;
 use crate::domain::epub::EpubChapter;
 
-const BYTES_PER_POSITION: usize = 2048; // 每 2048 字节计为一个 position
+/// Readium 统一使用 1024 字节（与 Adobe RMSDK 一致）
+const BYTES_PER_POSITION: u64 = 1024;
 
 pub fn calculate_positions(chapters: &[EpubChapter]) -> Vec<WebPubPosition> {
-    let total_bytes: usize = chapters.iter().map(|c| c.plain_text.len()).sum();
-    if total_bytes == 0 {
-        return vec![];
+    // position 总数决定 totalProgression，需要先算一遍
+    let counts: Vec<u32> = chapters
+        .iter()
+        .map(|c| {
+            if c.is_fixed_layout {
+                1
+            } else {
+                ((c.archive_entry_length as f64 / BYTES_PER_POSITION as f64).ceil() as u32).max(1)
+            }
+        })
+        .collect();
+
+    let total: u64 = counts.iter().map(|c| u64::from(*c)).sum();
+    if total == 0 {
+        return Vec::new();
     }
 
     let mut positions = Vec::new();
-    let mut accumulated_bytes: usize = 0;
-    let mut position_index = 1;
+    let mut position_index: i64 = 1;
 
-    for chapter in chapters {
-        let chapter_bytes = chapter.plain_text.len();
-        if chapter_bytes == 0 {
-            continue;
-        }
-
-        // 计算本章内需要插入多少个 position
-        let start_pos_in_chapter = (accumulated_bytes as f64 / BYTES_PER_POSITION as f64).ceil() as usize;
-        let end_pos_in_chapter = ((accumulated_bytes + chapter_bytes) as f64 / BYTES_PER_POSITION as f64).floor() as usize;
-
-        for i in start_pos_in_chapter..=end_pos_in_chapter {
-            // 这个 position 在整本书中的字节偏移
-            let byte_offset_global = i * BYTES_PER_POSITION;
-
-            // 字节偏移相对于本章开头的偏移
-            let byte_offset_in_chapter = byte_offset_global.saturating_sub(accumulated_bytes);
-            if byte_offset_in_chapter >= chapter_bytes && byte_offset_in_chapter > 0 {
-                continue; // 已超出本章范围
-            }
-            
-            // 避免重复添加 position
-            if positions.last().map_or(false, |p| p.href == chapter.href && p.progression.map_or(false, |pr| pr > (byte_offset_in_chapter as f64 / chapter_bytes as f64))) {
-                continue;
-            }
-
+    for (chapter, count) in chapters.iter().zip(counts.iter()) {
+        for i in 0..*count {
             positions.push(WebPubPosition {
                 position: position_index,
                 href: chapter.href.clone(),
-                progression: Some(byte_offset_in_chapter as f64 / chapter_bytes as f64),
-                total_progression: Some(byte_offset_global as f64 / total_bytes as f64),
+                progression: Some(f64::from(i) / f64::from(*count)),
+                // (position - 1) / totalCount，与 Readium 完全一致
+                total_progression: Some((position_index - 1) as f64 / total as f64),
                 title: chapter.title.clone(),
             });
             position_index += 1;
-        }
-
-        accumulated_bytes += chapter_bytes;
-    }
-
-    // 确保至少有一个 position 指向开头
-    if positions.is_empty() {
-        if let Some(first_chapter) = chapters.first() {
-            positions.push(WebPubPosition {
-                position: 1,
-                href: first_chapter.href.clone(),
-                progression: Some(0.0),
-                total_progression: Some(0.0),
-                title: first_chapter.title.clone(),
-            });
         }
     }
 
     positions
 }
 ```
+
+> `EpubChapter` 需额外携带两个字段：
+> `archive_entry_length: u64`（ZIP 中央目录中的 uncompressed size）与
+> `is_fixed_layout: bool`（来自 OPF 的 `rendition:layout`）。
+> 二者在解析 OPF/容器时即可获得，无需解压全文。
 
 #### 4.9.3 数据库集成
 
@@ -559,7 +542,7 @@ pub async fn process_epub_upload(
     let koreader_hash = partial_md5_of_file(file, 1024)?;
 
     // 2. 提取内容
-    let processed = epub::extract::process_epub(file, &self.jieba)?;
+    let processed = epub::extract::process_epub(file)?;
     let ProcessedEpub { metadata, chapters, total_chars, .. } = processed;
 
     // 3. 提取封面
@@ -608,8 +591,8 @@ pub async fn process_epub_upload(
 | `EpubDoc::new()` | ~5MB | 解析 container.xml + OPF |
 | 读取一章 | ~2MB | 单个 chapter XHTML |
 | `html_to_text` | ~5MB | scraper DOM 树 |
-| `jieba.cut()` | ~10MB | 词典加载 |
-| **总计** | **~30MB** | 优于 PDF（~60MB） |
+| 在线搜索分词/分析 | 由选定后端承担 | 资源计入 PostgreSQL/搜索进程或同机整机预算 |
+| **EPUB 解析** | 目标预算约 20MB，待压测 | 具体取决于章节和嵌入资源 |
 
 ### 5.2 大文件处理
 
@@ -672,8 +655,7 @@ mod tests {
     #[test]
     fn test_process_sample_epub() {
         let path = "tests/fixtures/sample.epub";
-        let jieba = Jieba::new();
-        let result = process_epub(Path::new(path), &jieba);
+        let result = process_epub(Path::new(path));
         assert!(result.is_ok());
         let processed = result.unwrap();
         assert!(processed.chapters.len() > 0);
@@ -713,8 +695,8 @@ mod tests {
 │                                     │
 │  EPUB 上传 → epub-rs 解析          │
 │           → scraper 去 HTML 标签    │
-│           → jieba-rs 分词           │
-│           → 存入 PG document_content│
+│           → 保存章节原文与定位       │
+│           → 交给选定搜索后端建索引   │
 └─────────────────────────────────────┘
 
 ┌─────────────────────────────────────┐
@@ -746,10 +728,10 @@ epubcfi(/6/8[chap04ref]!/4/2/1:0)
 ```rust
 // src/epub/extract.rs (续)
 
-pub fn safe_process_epub(path: &Path, jieba: &Jieba) 
+pub fn safe_process_epub(path: &Path)
     -> Result<ProcessedEpub, AppError> {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        process_epub(path, jieba)
+        process_epub(path)
     }))
     .map_err(|_| AppError::Internal("EPUB 处理时发生内部错误（panic）".into()))?
 }
@@ -762,7 +744,7 @@ pub fn safe_process_epub(path: &Path, jieba: &Jieba)
 | 文档 | 关系 |
 |------|------|
 | `03-技术架构.md` | 服务端处理能力边界表 ↔ `EpubType::TextLayer / Corrupted` |
-| `04-数据库设计.md` | `document_content` 表支持 EPUB 章节（chapter_num 字段复用 page_num） |
+| `04-数据库设计.md` | 保存章节原文和资源定位；搜索索引 schema 待选定 backend 后确定 |
 | `06-Rust项目结构.md` | 代码放入 `src/domain/epub.rs` + `src/epub/extract.rs` |
 | `14-导入CLI工具.md` | CLI 处理 >100MB / 加密 / 重型 EPUB |
 | `20-数据模型实现.md` | `Locator` fragments 支持 `"#chapter1"` 格式（EPUB 锚点） |

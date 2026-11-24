@@ -279,7 +279,7 @@ pub fn build(state: AppState) -> Router {
 
     let protected = Router::new()
         .route("/api/v1/documents", post(document::upload).get(document::list))
-        .route("/api/v1/documents/{id}", get(document::get_by_id))
+        .route("/api/v1/documents/:id", get(document::get_by_id))
         .route("/api/v1/search", get(search::search))
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
@@ -413,9 +413,11 @@ pub async fn create(pool: &PgPool, user: &CreateUser) -> Result<User, sqlx::Erro
 
 ---
 
-## 四、内存占用对照
+## 四、内存占用对照（历史估算，部署口径待确认）
 
 这是 Rust 最大的优势之一。
+
+> 下表来自早期语言对比；512MB 是应用容器限额还是整机预算、数据库/搜索是否共机均未定。固定进程内存估值和“应用独占”结论不得用于当前部署容量承诺，需按实际拓扑重新压测。
 
 | 场景 | Go | Rust | 差异 |
 |------|-----|------|------|
@@ -423,7 +425,7 @@ pub async fn create(pool: &PgPool, user: &CreateUser) -> Result<User, sqlx::Erro
 | 加载 GSE/Jieba 分词词典 | +20-110 MB | +15-80 MB | Rust 省 ~25% |
 | 处理单个 PDF 上传 (10MB) | +30-50 MB (GC 延迟释放) | +10-15 MB (立即释放) | Rust 峰值更低 |
 | 稳态运行 (100 并发) | 80-200 MB | 30-60 MB | Rust 省 60-70% |
-| **512MB 限制下的余量** | 较紧张 (Mixed 模式) | 非常充裕 | Rust 明显胜出。注意 512MB 为应用独占；PG/Redis 另部署 |
+| **512MB 目标下的余量** | 未按当前拓扑验证 | 未按当前拓扑验证 | 不能据此假定 Rust 独占预算或 PG/Redis 独立部署 |
 
 **Rust 优势来源**：
 - **无 GC**：不会出现"已不用但 GC 未回收"的内存占用

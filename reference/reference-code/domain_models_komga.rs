@@ -29,7 +29,7 @@ pub struct Book {
     pub file_last_modified: DateTime<Utc>,
     pub file_size: i64,
     pub file_hash: String,               // SHA256 全文件哈希，用于防重
-    pub file_hash_koreader: Option<String>, // 前1024字节 MD5，专用于 KOReader 同步
+    pub file_hash_koreader: Option<String>, // KOReader partial MD5（阶梯采样 11×1KB），专用于 KOReader 同步
     pub series_id: Option<i64>,
     pub library_id: i64,
     pub oneshot: bool,
@@ -38,13 +38,36 @@ pub struct Book {
     pub last_modified_date: DateTime<Utc>,
 }
 
-/// 计算 KOReader 兼容哈希（前 1024 字节的 MD5）
-pub fn compute_koreader_hash(data: &[u8]) -> String {
-    use md5::{Md5, Digest};
-    let slice = if data.len() > 1024 { &data[..1024] } else { data };
+/// 计算 KOReader 兼容哈希
+///
+/// 与 KOReader `frontend/util.lua::partialMD5()` 完全一致：
+/// 从 offset 0 开始，每次取样 1KB，下一次 offset = 1024 << (2*i)，最多 11 块。
+/// 切勿简化为「前 1KB 的 MD5」——那样 >1KB 的书全部无法命中。
+pub fn compute_koreader_hash<R: std::io::Read + std::io::Seek>(reader: &mut R) -> std::io::Result<String> {
+    use md5::{Digest, Md5};
+    use std::io::{Read, Seek, SeekFrom};
+
+    const SAMPLE_SIZE: u64 = 1024;
+    const SAMPLE_COUNT: usize = 11;
+
     let mut hasher = Md5::new();
-    hasher.update(slice);
-    format!("{:x}", hasher.finalize())
+    let mut offset: u64 = 0;
+    let mut buf = [0u8; SAMPLE_SIZE as usize];
+
+    for i in 0..SAMPLE_COUNT {
+        reader.seek(SeekFrom::Start(offset))?;
+        let n = reader.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        hasher.update(&buf[..n]);
+        offset = match SAMPLE_SIZE.checked_shl((2 * i) as u32) {
+            Some(o) => o,
+            None => break,
+        };
+    }
+
+    Ok(format!("{:x}", hasher.finalize()))
 }
 
 // ============================================================

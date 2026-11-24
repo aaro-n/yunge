@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 import { Card, CardContent } from '@/shared/ui/card'
-import { fetchBook, updateBook, deleteBook } from '@/api/queries/documents'
+import { fetchBook, updateBook, deleteBook, downloadBook } from '@/api/queries/documents'
 import type { Book } from '@/api/types'
 import {
   ArrowLeft,
@@ -12,6 +12,7 @@ import {
   Trash2,
   Save,
   ExternalLink,
+  Download,
 } from 'lucide-react'
 
 export function BookDetailPage() {
@@ -194,6 +195,18 @@ export function BookDetailPage() {
         <Button onClick={() => { void navigate(`/read/${book.id}`) }}>
           <ExternalLink className="mr-1 h-4 w-4" />
           开始阅读
+        </Button>
+        <Button
+          variant="outline"
+          disabled={!book.has_file}
+          onClick={() => {
+            downloadBook(book.id, book.title || 'book').catch((err: unknown) => {
+              setError(err instanceof Error ? err.message : '下载失败')
+            })
+          }}
+        >
+          <Download className="mr-1 h-4 w-4" />
+          下载文件
         </Button>
         <Button variant="outline" onClick={() => setEditing(true)}>
           编辑元数据

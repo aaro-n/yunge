@@ -9,6 +9,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Book {
     pub id: i64,
+    /// 归属用户 — 多租户隔离的第一道防线
+    pub user_id: i64,
     pub title: String,
     pub author: String,
     pub file_path: String,
@@ -23,10 +25,18 @@ pub struct Book {
 
 impl Book {
     /// 创建新书籍（用于上传时构造）
-    pub fn new(title: String, author: String, file_path: String, file_size: i64, mime_type: String) -> Self {
+    pub fn new(
+        user_id: i64,
+        title: String,
+        author: String,
+        file_path: String,
+        file_size: i64,
+        mime_type: String,
+    ) -> Self {
         let now = Utc::now();
         Self {
             id: 0,
+            user_id,
             title,
             author,
             file_path,

@@ -1,9 +1,9 @@
-# PDF 处理实现 — 纯文字提取 + 分词 + 并发保护
+# PDF 处理实现 — 原文提取 + 并发保护
 
-> **更新日期**：2026-07-16
+> **更新日期**：2026-11-18
 >
 > **定位**：服务端 PDF 处理仅做**纯文字提取**，不提取坐标，不渲染，不修改源文件。
-> **目标架构**：服务端提取文字 → 将原文保存到目标数据库/内容存储 → 由选定 PG tokenizer/搜索扩展或第三方搜索引擎建在线索引并处理原始查询。Rust 负责索引同步与权限，不要求自行实现在线 tokenizer。若需 SQLite 离线同步，可选生成带来源/版本的可导出规范化文本；默认离线仍可对原文做简单 LIKE。当前正文搜索未实现。
+> **目标架构**：服务端提取文字并保存原文 → 将原文交给选定的 PostgreSQL 搜索能力或第三方搜索引擎建立在线索引并处理原始查询。Rust 负责权限、任务协调和后端适配，不自行实现在线 tokenizer/分词。MVP 不承诺离线正文搜索；离线搜索另行决策。当前正文搜索未实现。
 > **内存预算**：≤ 60MB / 次（Rust 应用 512MB 总量的 ~12%，**同时只允许 1 个 PDF 处理任务**）
 > **参考基准**：
 > - [mozilla/pdf.js](https://github.com/mozilla/pdf.js) `src/display/api.js` — PDF 渲染标准，服务端需提供 `Range` 请求支持按需加载
@@ -11,7 +11,7 @@
 > - [gmarinojr/pdfjs-express](https://github.com/gmarinojr/pdfjs-express) — 商业 PDF.js 封装，添加批注/表单/数字签名
 > - 详见 `22-PDF库选型.md` 和 `53-技术吸收与溯源指南.md` #9, #34-35
 >
-> ⚠️ **512MB 是仅给 Rust 应用的**。PG、Redis 等在其他机器上。但这 60MB + jieba 15MB + Axum 基线 ~60MB = 已有 ~135MB，如果并发 2 个 PDF 可达 255MB，512MB 内安全但需信号量限制。
+> **资源提醒**：PDF 解析可能产生明显峰值内存，应限制并发并在目标环境压测。1 vCPU / 512MB 的口径尚待明确；若是整机预算，同机 PostgreSQL、Redis 或搜索引擎也必须计入。
 
 ---
 
@@ -22,7 +22,7 @@
 | 操作 | 使用 crate | 内存 |
 |------|-----------|------|
 | 检测 PDF 是否有文字层 | `pdf-extract` | ~20MB |
-| 提取全文字 + 分词 | `pdf-extract` + `jieba-rs` | ~60MB |
+| 提取全文字 | `pdf-extract` | 以真实文件压测 |
 | 存入 PG 用于搜索 | `sqlx` | ~5MB |
 
 ### 服务端不做（交给前端）
@@ -76,7 +76,7 @@ pub enum PdfType {
 
 /// 检测并提取 PDF 文本
 pub fn process_pdf(data: &[u8]) -> Result<(PdfType, Vec<PageContent>), AppError> {
-    // 尝试提取文本
+    // 尝试提取文本；本步骤不做搜索分词或索引生成。
     let pages = extract_text_by_pages(data)
         .map_err(|e| AppError::Internal(format!("PDF 提取失败: {}", e)))?;
 
@@ -93,7 +93,6 @@ pub fn process_pdf(data: &[u8]) -> Result<(PdfType, Vec<PageContent>), AppError>
         .map(|(i, text)| PageContent {
             page_num: (i + 1) as u32,
             raw_text: text,
-            segmented_text: String::new(), // 分词在下一步处理
         })
         .collect();
 
@@ -105,7 +104,6 @@ pub fn process_pdf(data: &[u8]) -> Result<(PdfType, Vec<PageContent>), AppError>
 pub struct PageContent {
     pub page_num: u32,
     pub raw_text: String,
-    pub segmented_text: String,
 }
 ```
 
@@ -117,10 +115,10 @@ pub struct PageContent {
 
 | 操作 | 峰值内存 | 说明 |
 |------|---------|------|
-| `extract_text_by_pages` | ~20MB | pdf-extract 全量解析 |
-| `process_pdf` + jieba | ~60MB | 文本 + 分词 |
+| `extract_text_by_pages` | 待基准测试 | pdf-extract 全量解析 |
+| `process_pdf` | 待基准测试 | 峰值取决于文件大小、字体与文档结构 |
 
-> **峰值放大效应**：150MB PDF 在解析时，PDF 库展开 DOM 树和解压字体后，内存占用可达 **200-300MB**。必须通过信号量限制并发。
+> **峰值放大效应（历史估算，待验证）**：较大的 PDF 解析时可能因字体解压和内部结构显著增大内存；具体峰值需用目标文件压测。应通过信号量限制并发。
 
 ### 3.2 ⚠️ 并发 Semaphore（防 OOM 必选）
 
@@ -143,7 +141,7 @@ impl PdfWorkerGuard {
         std::env::var("MAX_PDF_WORKERS")
             .ok()
             .and_then(|v| v.parse().ok())
-            .unwrap_or(1)  // 512MB VPS 默认 1
+            .unwrap_or(1)  // 保守默认 1；按实际整机/容器预算和压测结果调整
     }
 }
 
@@ -170,9 +168,9 @@ pub async fn acquire_pdf_worker() -> PdfWorkerGuard {
 
 | 环境变量 | 默认值 | 说明 |
 |---------|--------|------|
-| `MAX_PDF_WORKERS` | `1` | 同时处理的 PDF 数量。512MB VPS 必须为 1。1GB+ VPS 可设为 2。 |
+| `MAX_PDF_WORKERS` | `1` | 同时处理的 PDF 数量。默认 1 为保守值；结合整机/容器资源和压测结果调整，不能仅按 VPS 标称内存定值。 |
 
-> **为什么默认 1**：150MB PDF 解析峰值 200-300MB + jieba 15MB + Axum 基线 60MB → 总计 ~275-375MB，接近 512MB 上限。设为 1 保证安全。2GB+ VPS 可调高。
+> **为什么默认 1**：PDF 解析峰值会随文件和文档结构显著变化；默认单任务是保守起点。上线前须结合 Axum 和实际部署拓扑压测，整机预算还应计入同机数据库、缓存及搜索进程。
 
 ### 3.2a 为什么不用子进程隔离？（排雷三回应）
 
@@ -266,7 +264,7 @@ async fn handle_upload(file: MultipartFile, pool: &PgPool) -> Result<Response, A
 
 ### 3.4 封面像素限制
 
-> **问题**：有些 PDF 的内置封面分辨率极高（$4000 \times 3000$ 像素）。解码时 `image` 库分配原始像素数组：$4000 \times 3000 \times 4 = 48\text{MB}$，缩放时临时缓冲区翻倍至 ~100MB。对 512MB VPS 极具杀伤力。
+> **资源风险**：有些 PDF 的内置封面分辨率极高（$4000 \times 3000$ 像素）。解码时 `image` 库分配原始像素数组：$4000 \times 3000 \times 4 = 48\text{MB}$，缩放时临时缓冲区可能翻倍至约 100MB。应按目标整机/容器预算评估并设置像素上限。
 
 ```rust
 /// 提取封面（带像素限制）
@@ -313,14 +311,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_segment_text() {
-        let jieba = Jieba::new();
-        let result = jieba.cut("我喜欢阅读PDF文档", true).join(" ");
-        assert!(!result.is_empty());
-        assert!(result.contains(' '));
-    }
-
-    #[test]
     fn test_size_check() {
         assert!(check_pdf_size(100 * 1024 * 1024).is_ok());
         assert!(check_pdf_size(201 * 1024 * 1024).is_err());
@@ -328,9 +318,8 @@ mod tests {
 
     #[test]
     fn test_corrupted_pdf() {
-        let jieba = Jieba::new();
         let garbage = b"not a pdf file at all";
-        let result = process_pdf(garbage, &jieba);
+        let result = process_pdf(garbage);
         assert!(matches!(result, Ok((PdfType::Corrupted { .. }, _))));
     }
 }
@@ -347,8 +336,8 @@ mod tests {
 │         服务端（Rust）               │
 │                                     │
 │  PDF 上传 → pdf-extract 提取纯文本  │
-│              → jieba-rs 分词        │
-│              → 存入 PG document_content │
+│              → 保存原文及页定位     │
+│              → 交给所选搜索后端建索引 │
 └─────────────────────────────────────┘
 
 ┌─────────────────────────────────────┐
@@ -373,7 +362,7 @@ mod tests {
 
 1.  **坐标优先，文本为辅**：对于 PDF 高亮，系统应主要依赖前端计算的**坐标**（即 `FragmentSelector` 中的 `viewrect`）来进行存储和渲染。这是最可靠的定位方式。
 2.  **文本作为回退和搜索**：`TextQuoteSelector` 中存储的 `exact`（高亮文本）和 `prefix`/`suffix`（上下文）主要用于：
-    *   **全文搜索**：在数据库中对这些文本进行索引和搜索。
+    *   **全文搜索**：由后续选定的 PostgreSQL 搜索能力或第三方搜索引擎建立索引和检索。
     *   **跨文档迁移**：如果用户将标注导出并尝试应用到另一个版本的 PDF 上，文本匹配是唯一可能成功的定位方式。
     .
 3.  **文本规范化**：在保存 `TextQuoteSelector` 之前，前后端都对文本进行规范化处理（例如，移除所有连续空格和换行符，统一转换为小写等），以最大程度地减小差异，提高匹配成功率。
@@ -404,10 +393,9 @@ use std::panic;
 
 pub fn safe_process_pdf(
     data: &[u8],
-    jieba: &Jieba,
 ) -> Result<(PdfType, Vec<PageContent>), AppError> {
     panic::catch_unwind(panic::AssertUnwindSafe(|| {
-        process_pdf(data, jieba)
+        process_pdf(data)
     }))
     .map_err(|_| AppError::Internal("PDF 处理时发生内部错误（panic）".into()))?
 }
@@ -420,7 +408,7 @@ pub fn safe_process_pdf(
 | 文档 | 使用本模块 | 备注 |
 |------|-----------|------|
 | `03-技术架构.md` | 服务端处理能力边界表 ↔ `process_pdf` 返回 `PdfType::Scanned` | |
-| `04-数据库设计.md` | `process_pdf` → `document_content` 表逐页入库 | |
+| `04-数据库设计.md` | `process_pdf` → 保存原文和页定位；搜索索引 schema 待后端选型 | |
 | `06-Rust项目结构.md` | 代码放入 `src/pdf/extract.rs` | — |
 | `51-模块化切割方案.md` | pdf/ 模块权威归属 | 纯函数模块，只依赖 util |
 | `14-导入CLI工具.md` | `PdfType::Scanned` 时提示用户用 CLI | |

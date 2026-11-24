@@ -1,5 +1,11 @@
 # SQLite 测试与模块化编程 — Ports 模式 + sqlx 双数据库
 
+> 🔴 **已被 `55-全局架构收敛决议.md` D-02/D-03 收敛**：
+> **PostgreSQL 16 是唯一主库，不保留 SQLite 并行实现**。
+> 因此本文的「SQLite 测试 / `AnyPool` 双数据库」方案**已废弃**，仅保留：
+> ① §一 的 `testcontainers-rs` 起真实 PG 结论；② Ports 模式（`trait` + `Arc<dyn>` 依赖注入）的架构设计。
+> 文件名为历史遗留，**不再代表当前数据库选型**。
+
 > **定位**：将 `19-测试策略.md` 的"SQLite 替代 PG 做测试"落地为可执行的实现方案。
 > **参考**：[clean-axum](https://github.com/kigawas/clean-axum.git)（SeaORM 双数据库 + Migration）和 [task-list.rs](https://github.com/microsoft/task-list.rs.git)（Ports 模式 + InMemory Repository）。
 > **前提**：本项目采用 **Cargo Workspace 多 crate 结构**（权威见 51-模块化切割方案.md），依赖流向：`domain -> service(trait) -> infra(impl) -> api -> main`。

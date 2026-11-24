@@ -12,7 +12,7 @@
 > - [gotson/komga](https://github.com/gotson/komga) `komga/src/main/kotlin/org/gotson/komga/interfaces/api/kosync/` — KOReader Sync 参考实现
 > - [koreader/koreader-sync-server](https://github.com/koreader/koreader-sync-server) `syncs_controller.lua` — KOReader 官方同步协议
 > - [BigBlueHat/annotator-pouchdb](https://github.com/BigBlueHat/annotator-pouchdb) `index.js` — PouchDB 离线标注 + CouchDB 同步模式参考
-> **更新日期**：2026-07-16
+> **更新日期**：2026-07-16（2026-11-23 增量契约归一：`since_version` 游标 + 分页 `has_more` + 游标过期 `410`）
 
 ---
 
@@ -94,7 +94,7 @@
    - 一个 `curl` 命令就能同步：
      ```bash
      curl -H "Authorization: Bearer $TOKEN" \
-          "https://api.example.com/api/v1/sync/annotations?since=2026-07-01T00:00:00Z"
+          "https://api.example.com/api/v1/sync/annotations?since_version=1024"
      ```
 
 3. **增量同步极简**
@@ -182,9 +182,14 @@
 
 **规范**：https://drafts.opds.io/opds-progression-1.0
 
-> **设计原则**：OPDS Progression 是比 Readium Locator 更适合**同步交换**的格式。它在 Locator 基础上增加了 `device` 追踪、`modified` 时间戳、`progression` 百分比，以及 `references` 精确位置引用。
+> **设计原则**：OPDS Progression 是比 Readium Locator 更适合**同步交换**的格式。
+> 它在 Locator 基础上精简为 5 个顶层字段，并增加 `device` 追踪与 `modified` 时间戳。
 >
-> 开发者在 API 层操作的是 OPDS Progression 结构，Readium Locator 作为其 `locator` 子字段被内部引用。
+> 🔴 **字段边界（必须严格遵守）**：`opds-progression-1.0` 草案只有
+> `title / modified / device / progression / references` **这 5 个顶层字段**。
+> Readium Locator 是服务端**内部实现细节**（用于精确定位到段落/分片），
+> **不得**以 `locator` 名义出现在顶层，否则严格校验的客户端会直接拒绝；
+> 若需要交换内部定位信息，统一放进下文的 `_yunge` 扩展对象（带前缀，可被忽略）。
 
 ```json
 {
@@ -195,21 +200,6 @@
     "name": "Pixel 8"
   },
   "progression": 0.345,
-  "locator": {
-    "href": "chapter3.xhtml",
-    "type": "application/xhtml+xml",
-    "locations": {
-      "fragments": ["#section2"],
-      "progression": 0.35,
-      "position": 3,
-      "totalProgression": 0.345
-    },
-    "text": {
-      "before": "前文内容...",
-      "highlight": "当前章节标题",
-      "after": "后文内容..."
-    }
-  },
   "references": [
     "chapter3.xhtml#section2",
     "#page=187"
@@ -226,30 +216,36 @@
 | `device.id` | ✅ | 设备唯一标识（URI 格式，如 `urn:uuid:...`） |
 | `device.name` | 🟡 | 人类可读设备名 |
 | `progression` | ✅ | 整书进度 0.0 ~ 1.0 |
-| `locator` | ✅ | Readium Locator 对象（见下方 2.3） |
 | `references` | 🟡 | 精确位置引用数组（URI 片段或页码） |
 
-**进度同步请求体**（PUT `/api/v1/progression/{doc_id}`）：
+**进度同步请求体**（PUT `/api/v1/progression/{doc_id}`；本文档统一用 OpenAPI 风格
+`{param}` 描述路径，Rust 侧 Axum 0.7 代码必须写成 `:doc_id`）：
 
 ```json
 {
   "progression": 0.345,
-  "locator": {
-    "href": "chapter3.xhtml",
-    "type": "application/xhtml+xml",
-    "locations": {
-      "fragments": ["#section2"],
-      "progression": 0.35,
-      "position": 3
-    }
-  },
+  "references": ["chapter3.xhtml#section2"],
   "device": {
     "id": "urn:uuid:device-pixel8-abc123",
     "name": "Pixel 8"
   },
-  "references": ["chapter3.xhtml#section2"]
+  "_yunge": {
+    "locator": {
+      "href": "chapter3.xhtml",
+      "type": "application/xhtml+xml",
+      "locations": {
+        "fragments": ["#section2"],
+        "progression": 0.35,
+        "position": 3
+      }
+    }
+  }
 }
 ```
+
+> `_yunge` 是本服务的**可选扩展命名空间**：标准客户端忽略它仍可正常工作；
+> 云阁自己的 Web/Flutter 客户端提交它以获得像素级恢复精度。
+> 服务端持久化保存它，但**回传时的顶层仍是标准 5 字段**。
 
 ### 2.3 Readium Locator（位置定位）
 
@@ -306,16 +302,17 @@ W3C 规范无内置删除机制。本项目采用**软删除**：
 ### 3.1 拉取变更（Pull）
 
 ```
-GET /api/v1/sync/annotations?document_id={doc_id}&since={iso8601}
+GET /api/v1/sync/annotations?document_id={doc_id}&since_version=1024&limit=200
 ```
 
 **参数**：
 
 | 参数 | 类型 | 必需 | 说明 |
 |------|------|:---:|------|
-| `since` | ISO 8601 | ✅ | 客户端上次同步时间（含时区） |
+| `since_version` | int64 | ✅ | 服务端单调序列号水位（🔴 **不是** ISO 8601，见 `55` D-11） |
 | `document_id` | int | 🟡 | 限定某文档，不传则返回全部 |
 | `include_deleted` | bool | 🟡 | 是否包含软删除记录（默认 true） |
+| `limit` | int | 🟡 | 每页条数（默认 200，硬上限 500；超限返回 `400`） |
 
 **响应**：
 
@@ -325,16 +322,41 @@ GET /api/v1/sync/annotations?document_id={doc_id}&since={iso8601}
     { /* Annotation 1 */ },
     { /* Annotation 2（软删除）*/ }
   ],
-  "latest_version": 1056
+  "latest_version": 1056,
+  "has_more": true,
+  "min_available_version": 800,
+  "server_time": "2026-11-23T10:00:00Z"
 }
 ```
 
+| 字段 | 说明 |
+|------|------|
+| `items` | 本页记录，按 `sync_version ASC` 排序 |
+| `latest_version` | 本页内最大 `sync_version`，用作下次 `since_version` |
+| `has_more` | 是否还有下一页；为 `true` 时必须继续拉取 |
+| `min_available_version` | 服务端仍能提供的最小游标；客户端 cursor 低于它 → `410 Gone` |
+| `server_time` | 仅供诊断与日志，**不得**当作游标 |
+
 **客户端策略**：
-1. 记录本次响应的 `latest_version`
-2. 下次请求用 `?since_version={上次latest_version}`
+1. 记录本次响应的 `latest_version`，作为下次 `since_version`
+2. 循环拉取直到 `has_more=false`；**不得**跳过中间页直接跳到最新水位
 3. 处理 `items` 中的每条记录：
    - 有 `metadata.deleted=true` → 删除本地副本
    - 无 `metadata.deleted` → 创建或更新本地副本（以 `id` 为主键）
+4. 只有整批**落库成功**后才持久化 `latest_version`（见 `24` §二-B 不变量 2）
+
+**游标过期（`410 Gone`）**：
+
+```json
+{
+  "error": "sync_cursor_expired",
+  "message": "游标早于服务端保留窗口，请全量重拉",
+  "min_available_version": 800
+}
+```
+
+客户端必须：清空该 dataset 的 cursor → **保留 outbox** → `since_version=0` 全量重拉 → 重放 outbox → 保存新 cursor。
+详见 `24-同步策略对齐.md` §二-B.5。
 
 ### 3.2 推送变更（Push）
 
@@ -387,36 +409,36 @@ GET /api/v1/progression/{document_id}?device_id={device_id}
 ```json
 {
   "progression": 0.345,
-  "locator": {
-    "href": "chapter3.xhtml",
-    "type": "application/xhtml+xml",
-    "locations": {
-      "fragments": ["#section2"],
-      "progression": 0.35,
-      "position": 3
-    }
-  },
+  "references": ["chapter3.xhtml#section2"],
   "device": {
     "id": "urn:uuid:device-pixel8-abc123",
     "name": "Pixel 8"
   },
-  "references": ["chapter3.xhtml#section2"],
-  "completed": false
+  "_yunge": {
+    "locator": {
+      "href": "chapter3.xhtml",
+      "type": "application/xhtml+xml",
+      "locations": {
+        "fragments": ["#section2"],
+        "progression": 0.35,
+        "position": 3
+      }
+    }
+  }
 }
 ```
 
-**GET 响应**（OPDS Progression 格式）：
+**GET 响应**（严格遵循标准 5 字段；`completed` 不是草案字段，需靠
+`progression >= 0.99` 或 `references` 推断，不得作为顶层输出）：
 
 ```json
 {
   "progression": 0.345,
-  "locator": { /* Readium Locator */ },
+  "references": ["chapter3.xhtml#section2"],
   "device": {
     "id": "urn:uuid:device-pixel8-abc123",
     "name": "Pixel 8"
   },
-  "references": ["chapter3.xhtml#section2"],
-  "completed": false,
   "modified": "2026-07-14T12:00:00Z"
 }
 ```
@@ -553,44 +575,57 @@ Kobo 的标注能力弱（仅书签），完整高亮/注释需走核心 W3C API
 
 ```python
 #!/usr/bin/env python3
-"""极简同步脚本：拉取自上次同步后的所有标注变更"""
+"""极简同步脚本：拉取自上次同步后的所有标注变更
 
-import requests, json, os
-from datetime import datetime, timezone
+游标是服务端单调序列号（55 D-11），不是时间戳。
+"""
+
+import requests, os
 
 API = "https://your-server.com/api/v1"
 TOKEN = os.environ["BOOK_API_KEY"]
-SINCE_FILE = ".last_sync"
+SINCE_FILE = ".last_since_version"
 
-def get_since():
+def get_since_version():
     try:
         with open(SINCE_FILE) as f:
-            return f.read().strip()
-    except FileNotFoundError:
-        return "1970-01-01T00:00:00Z"
+            return int(f.read().strip())
+    except (FileNotFoundError, ValueError):
+        return 0
 
-def save_since(ts):
+def save_since_version(v):
     with open(SINCE_FILE, "w") as f:
-        f.write(ts)
+        f.write(str(v))
 
 def pull():
-    since = get_since()
-    resp = requests.get(
-        f"{API}/sync/annotations",
-        headers={"Authorization": f"Bearer {TOKEN}"},
-        params={"since": since}
-    )
-    resp.raise_for_status()
-    data = resp.json()
+    since_version = get_since_version()
+    next_version = since_version
 
-    for anno in data["items"]:
-        if anno.get("metadata", {}).get("deleted"):
-            print(f"[-] 删除: {anno['id']}")
-        else:
-            print(f"[+] 更新: {anno['id']} ({anno.get('motivation')})")
+    while True:
+        resp = requests.get(
+            f"{API}/sync/annotations",
+            headers={"Authorization": f"Bearer {TOKEN}"},
+            params={"since_version": next_version, "limit": 200},
+        )
+        if resp.status_code == 410:
+            # 游标过期：从 0 全量重拉（24 §二-B.5）
+            next_version = 0
+            continue
+        resp.raise_for_status()
+        data = resp.json()
 
-    save_since(data["synced_at"])
-    print(f"同步完成，下次 since={data['synced_at']}")
+        for anno in data["items"]:
+            if anno.get("metadata", {}).get("deleted"):
+                print(f"[-] 删除: {anno['id']}")
+            else:
+                print(f"[+] 更新: {anno['id']} ({anno.get('motivation')})")
+
+        next_version = data["latest_version"]
+        if not data["has_more"]:
+            break
+
+    save_since_version(next_version)
+    print(f"同步完成，下次 since_version={next_version}")
 
 if __name__ == "__main__":
     pull()
@@ -599,38 +634,51 @@ if __name__ == "__main__":
 ### 7.2 Flutter 客户端同步逻辑
 
 ```dart
-// 伪代码
+// 伪代码：完整不变量见 24-同步策略对齐.md §二-B
 class SyncService {
   final Database _db;
   final ApiClient _api;
-  DateTime? _lastSync;
+  int _sinceVersion = 0;
 
   Future<void> syncAnnotations() async {
-    // 1. 拉取服务器变更
-    final serverAnnos = await _api.getAnnotations(since: _lastSync);
+    // 1. 拉取服务器变更（循环到 has_more=false）
+    var cursor = _sinceVersion;
+    while (true) {
+      final page = await _api.getAnnotations(sinceVersion: cursor, limit: 200);
 
-    for (final anno in serverAnnos.items) {
-      if (anno.metadata['deleted'] == true) {
-        await _db.annotations.delete(anno.id);
-      } else {
-        await _db.annotations.upsert(anno);
+      for (final anno in page.items) {
+        if (anno.metadata['deleted'] == true) {
+          await _db.annotations.delete(anno.id);
+        } else {
+          await _db.annotations.upsert(anno);
+        }
+      }
+
+      cursor = page.latestVersion;
+      if (!page.hasMore) break;
+    }
+
+    // 2. 推送本地变更（outbox 按 seq 顺序，带幂等键）
+    for (final op in await _db.outbox.pendingOrdered()) {
+      try {
+        final result = await _api.pushAnnotation(op, idempotencyKey: op.idempotencyKey);
+        await _db.outbox.confirm(op.seq);
+        if (result.rejected) {
+          // 3. 版本冲突：拉服务端版本覆盖本地（不删 outbox 以外的数据）
+          final serverVersion = await _api.getAnnotation(op.itemId);
+          await _db.annotations.upsert(serverVersion);
+        }
+      } on SyncCursorExpired {
+        // 4. 410：清游标、保留 outbox、从 0 重拉（24 §二-B.5）
+        cursor = 0;
+        await _db.syncState.resetCursor(dataset: 'annotation');
+        return syncAnnotations();
       }
     }
 
-    // 2. 推送本地变更
-    final localChanges = await _db.annotations.getModifiedSince(_lastSync);
-    if (localChanges.isNotEmpty) {
-      final result = await _api.pushAnnotations(localChanges);
-
-      // 3. 处理被拒绝的
-      for (final rejection in result.rejected) {
-        final serverVersion = await _api.getAnnotation(rejection.id);
-        await _db.annotations.upsert(serverVersion);
-      }
-    }
-
-    _lastSync = serverAnnos.syncedAt;
-    await _prefs.setString('last_sync', _lastSync!.toIso8601String());
+    // 5. 整批落库成功后才持久化游标
+    await _db.syncState.saveCursor(dataset: 'annotation', cursor: cursor);
+    _sinceVersion = cursor;
   }
 }
 ```
@@ -647,7 +695,7 @@ class SyncService {
 2. **完整功能**（进度 + 高亮 + 注释）：
    - 实现 `GET/POST /api/v1/sync/annotations`
    - 用 W3C Web Annotation 格式存储标注
-   - 用 `?since=` 增量同步
+   - 用 `?since_version=` 增量同步
    - 处理 `accepted`/`rejected` 响应
 
 3. **如果已有 KOReader/Kobo 用户**：
@@ -678,17 +726,20 @@ pub trait SyncService: Send + Sync {
 
     /// 增量拉取标注变更
     ///
-    /// `since`：客户端上次同步时间（ISO 8601）
+    /// `since_version`：服务端单调序列号水位（消费端上次拿到的 `latest_version`）
     /// `document_id`：可选，限定某文档
-    /// `limit`：分页大小（默认 50，最大 200）
+    /// `limit`：分页大小（默认 200，硬上限 500）
     /// `cursor`：分页游标（首次请求为 None）
     ///
-    /// 返回：(标注列表, 同步时间戳, 下一页游标)
+    /// 返回：(标注列表, 本页最大 sync_version, 是否还有下一页, 下一页游标)
+    ///
+    /// 游标早于 `min_available_version` 时必须返回 `410 Gone`，
+    /// 不得静默全量返回（区分“全量”与“续拉”是客户端重建本地副本的前提）。
     async fn pull_annotations(
         &self,
         user_id: i32,
         document_id: Option<i32>,
-        since: DateTime<Utc>,
+        since_version: i64,
         limit: Option<u32>,
         cursor: Option<String>,
     ) -> Result<PullAnnotationsResult, AppError>;
@@ -736,8 +787,12 @@ pub trait SyncService: Send + Sync {
 #[derive(Debug, Clone, Serialize)]
 pub struct PullAnnotationsResult {
     pub items: Vec<Annotation>,
-    pub synced_at: DateTime<Utc>,
-    pub total: Option<u32>,
+    /// 本页内最大 sync_version；续拉时作为下次 since_version
+    pub latest_version: i64,
+    /// 是否还有下一页
+    pub has_more: bool,
+    /// 服务端保留窗口下界；低于它返回 410
+    pub min_available_version: i64,
     pub next_cursor: Option<String>,
 }
 
@@ -828,12 +883,13 @@ where
 {
     async fn pull_annotations(
         &self, user_id: i32, document_id: Option<i32>,
-        since: DateTime<Utc>, limit: Option<u32>, cursor: Option<String>,
+        since_version: i64, limit: Option<u32>, cursor: Option<String>,
     ) -> Result<PullAnnotationsResult, AppError> {
-        // 1. 解析 cursor（base64 JSON）
-        // 2. 查询 annotations 表：user_id + modified >= since
-        // 3. 分页（limit + cursor）
-        // 4. 组装结果
+        // 1. 若 since_version < min_available_version → 返回 410 Gone
+        // 2. 解析 cursor（base64 JSON，只含 {"v": <sync_version>}）
+        // 3. 查询 annotations 表：user_id + sync_version > since_version [AND sync_version > cursor.v]
+        // 4. 分页（ORDER BY sync_version ASC, LIMIT limit+1）→ has_more
+        // 5. 组装结果（latest_version = 本页最大 sync_version）
         todo!()
     }
 
@@ -881,18 +937,18 @@ where
 
 ## 七-A、分页机制
 
-> **问题**：增量同步 `?since=` 在标注量大时（如一本 800 页的技术书标注了 200+ 条），单次响应可能过大。需要分页支持。
+> **问题**：增量同步 `?since_version=` 在标注量大时（如一本 800 页的技术书标注了 200+ 条），单次响应可能过大。需要分页支持。
 
 ### 7A.1 分页参数
 
 ```
-GET /api/v1/sync/annotations?document_id=101&since=2026-07-01T00:00:00Z&limit=50&cursor=eyJwYWdlIjoyfQ
+GET /api/v1/sync/annotations?document_id=101&since_version=1024&limit=50&cursor=eyJwYWdlIjoyfQ
 ```
 
 | 参数 | 类型 | 必需 | 说明 |
 |------|------|:---:|------|
-| `since` | ISO 8601 | ✅ | 增量同步起点 |
-| `limit` | int | 🟡 | 每页条数（默认 50，最大 200） |
+| `since_version` | int64 | ✅ | 增量同步起点（服务端单调序列号） |
+| `limit` | int | 🟡 | 每页条数（默认 200，硬上限 500） |
 | `cursor` | base64 | 🟡 | 分页游标（首次请求不传） |
 
 ### 7A.2 响应格式
@@ -900,27 +956,32 @@ GET /api/v1/sync/annotations?document_id=101&since=2026-07-01T00:00:00Z&limit=50
 ```json
 {
   "items": [/* 50 条标注 */],
-  "synced_at": "2026-07-14T12:00:00Z",
-  "total": 237,
-  "next": "/api/v1/sync/annotations?since=...&limit=50&cursor=eyJpZCI6NTUsIm1vZGlmaWVkIjoiMjAyNi0wNy0xNFQxMDowMDowMFoifQ"
+  "latest_version": 1056,
+  "has_more": true,
+  "min_available_version": 800,
+  "server_time": "2026-11-23T12:00:00Z",
+  "next": "/api/v1/sync/annotations?since_version=1024&limit=50&cursor=eyJ2Ijo1NX0"
 }
 ```
 
 | 字段 | 说明 |
 |------|------|
-| `items` | 本页标注列表 |
-| `synced_at` | **整个同步窗口**的最新时间戳（不是本页的）— 客户端应以此值作为下次 `since` |
-| `total` | 满足条件的总数（首次请求返回，后续可为 null） |
+| `items` | 本页标注列表（按 `sync_version ASC`） |
+| `latest_version` | 本页内最大 `sync_version`；下一页的 `since_version` 起点 |
+| `has_more` | 是否还有下一页 |
+| `min_available_version` | 服务端保留窗口下界；低于它返回 `410` |
+| `server_time` | **仅供诊断**，不得当作游标（🔴 见 `55` D-11） |
 | `next` | 下一页 URL（无下一页时为 null） |
+
+> 🔴 **已移除 `total` 与 `synced_at`**：`total` 每次都要 `COUNT(*)`，在 10 万条级别不可接受；`synced_at` 是时间戳语义，与 D-11 冲突。
 
 ### 7A.3 Cursor 设计
 
-Cursor 是 base64 编码的 JSON，包含分页锚点：
+Cursor 是 base64 编码的 JSON，只含**服务端单调版本号**锚点：
 
 ```json
 {
-  "id": 55,
-  "modified": "2026-07-14T10:00:00Z"
+  "v": 1055
 }
 ```
 
@@ -929,41 +990,48 @@ Cursor 是 base64 编码的 JSON，包含分页锚点：
 ```sql
 SELECT * FROM annotations
 WHERE user_id = $1
-  AND modified_iso > $2
-  AND (modified_iso, id) > ($3, $4)  -- cursor 锚点
-ORDER BY modified_iso ASC, id ASC
--- 必须 ASC（排雷二十五已确认修复 ✅）：正序确保新修改数据追加到末尾，客户端下次请求必能扫到；DESC 在并发修改时会漏数
-LIMIT $5;
+  AND sync_version > $2          -- since_version
+  AND ($3::bigint IS NULL OR sync_version > $3)  -- cursor 锚点
+ORDER BY sync_version ASC
+-- 必须 ASC（排雷二十五已确认修复 ✅）：正序确保新增/修改的行追加到末尾，客户端下次请求必能扫到；DESC 在并发写入时会漏数
+LIMIT $4;
 ```
 
-> **为什么用 (modified, id) 复合键而不是 offset？**
-> - offset 分页在数据变更时会导致重复或遗漏（同步窗口内可能有新标注插入）
-> - 基于游标的分页天然稳定：无论中间插入多少条，下一页总是从 anchor 之后开始
+> **为什么用 `sync_version` 而不是 `(modified_iso, id)`？**
+> - `modified_iso` 是**业务时间**：离线设备补传的旧数据会插到已扫描过的区间之前 → **永久漏同步**（`24` §0.1 已论证）
+> - `sync_version` 由 PG SEQUENCE 单调分配，与服务端提交顺序一致，任何迟到的写入都会落在水位之后
+> - offset 分页在数据变更时会导致重复或遗漏；游标分页天然稳定
 
 ### 7A.4 客户端分页流程
 
 ```typescript
-async function fullSync(since: string) {
+async function fullSync(sinceVersion: number) {
   let cursor: string | null = null;
-  let syncedAt = since;
-  let allItems: Annotation[] = [];
+  let nextSince = sinceVersion;
+  const allItems: Annotation[] = [];
 
-  do {
-    const params = new URLSearchParams({ since, limit: '50' });
+  while (true) {
+    const params = new URLSearchParams({ since_version: String(nextSince), limit: '200' });
     if (cursor) params.set('cursor', cursor);
 
     const resp = await fetch(`/api/v1/sync/annotations?${params}`);
+    if (resp.status === 410) {
+      // 游标过期：清 cursor、保留 outbox、从 0 重拉（见 24 §二-B.5）
+      throw new SyncCursorExpired(await resp.json());
+    }
     const page = await resp.json();
 
     allItems.push(...page.items);
-    syncedAt = page.synced_at;  // 始终用服务端返回的最新时间戳
 
-    // 解析 next URL 中的 cursor
     cursor = page.next ? new URL(page.next).searchParams.get('cursor') : null;
-  } while (cursor);
+    if (!page.has_more) {
+      nextSince = page.latest_version;
+      break;
+    }
+  }
 
-  // 持久化 syncedAt，下次用这个时间戳
-  await saveLastSync(syncedAt);
+  // 只有整批落库成功后，才持久化游标（不变量 2）
+  await saveSyncCursor(nextSince);
   return allItems;
 }
 ```
@@ -1007,15 +1075,13 @@ async function fullSync(since: string) {
 
 ## 十、客户端数据下载
 
-> **✅ 终态契约（2026-11-16 二次修订，见 54 号 ADR D5/D20/D51/D55）**
+> **搜索状态（2026-11-18）**：本节原文中的“客户端 Dart bigram + SQLite FTS5”是已被 54 §15 取代的历史方案。MVP 同步阅读所需原文与定位；离线正文搜索不承诺，未来本地索引格式另行决定。
+
+> **历史契约（2026-11-16，已被 54 §15 / D59 取代）**
 >
-> Flutter 同步每个 chunk 的 `raw_text` + 定位信息 + `contentRevision` + normalizer/chunking 版本。
-> **客户端用 Dart bigram 纯函数**本地生成索引文本并写入 SQLite FTS5；**不下载派生文本**（`search_text` 不下发）。`word_text` 已随 D51 永久删除，D35「同步派生文本」路径不再存在。
-> 离线默认语义 = **短语/词组**，与在线一致（`MATCH '"a b c"'`）。
-> PG `tsvector`/GIN 及任何第三方搜索内部倒排索引**从不**作为同步格式（既是实现细节，也是体积灾难）。
-> 在线 API 始终提交原始查询；客户端不上传分词结果。
+> 旧方案：Flutter 同步每个 chunk 的 `raw_text` + 定位信息 + `contentRevision` + normalizer/chunking 版本；客户端用 Dart bigram 生成 SQLite FTS5 索引；在线搜索另交给服务端。该方案只作历史记录。
 >
-> ⚠️ **在线可升级不影响本契约**（D51）：服务端升到 L2（PG 插件）或 L3（第三方引擎）时，切分在 PG 进程/独立服务里，**同步内容与客户端索引完全不变**。这是「客户端独立」的核心收益。
+> **当前同步契约**：为阅读与标注同步而传递经过授权的原文/出版物定位、内容版本和同步游标。正文全文搜索索引字段、normalizer 元数据及离线索引不属于已定同步契约；后端选型与产品需求确认后再扩展。
 >
 > 正文搜索与本节同步接口当前尚未实现。
 
@@ -1026,7 +1092,7 @@ GET /api/v1/documents/{id}/content.tar.gz
   → 服务端 streaming 打包 S3 content/*.tsv → tar.gz → 200
 ```
 
-内容包**只包含原文与元数据**——不包含任何派生分词文本。客户端本地生成 bigram。
+内容包的通用契约是授权后的原文、出版物定位和必要元数据；具体文件封装和增量版本须与存储/API实现对齐。MVP 客户端可缓存这些内容用于离线阅读，**不建立离线正文搜索索引**。
 
 **响应**：`Content-Type: application/gzip`，`Cache-Control: private, max-age=3600`
 
@@ -1037,14 +1103,11 @@ final archive = tar.Reader(GZipDecoder(response.bodyBytes));
 for (final entry in archive) {
   final raw = utf8.decode(await entry.contents);   // 单列：仅原文
   final locator = entry.name.replaceAll('.txt', '');
-  final id = await db.insert('pages', {
+  await db.insert('pages', {
     'book_id': docId,
     'locator': locator,
     'raw_text': raw,
   });
-  // 本地生成索引文本 → FTS5（写完即丢弃该串，不落盘）
-  final searchText = bigramTokens(raw).join(' ');
-  await db.insert('pages_fts', {'rowid': id, 'search_text': searchText});
 }
 ```
 

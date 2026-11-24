@@ -1,6 +1,6 @@
 # API接口定义 — OPDS 主干 + 自定义扩展
 
-> **更新日期**：2026-07-16
+> **更新日期**：2026-11-19
 > **交互式文档**：本文档描述的所有 API 均通过 `utoipa` 自动生成 OpenAPI 规范，并提供 Swagger UI。详见 `46-OpenAPI规范生成.md`。
 > **协议规范**：
 > - [OPDS 2.0](https://github.com/opds-community/specs) `opds-2.0.md`
@@ -14,12 +14,13 @@
 
 > **OPDS 只管发现和分发，同步由自建扩展 API 负责。**
 > **OPDS 标准只做三件事：浏览书目、搜索内容、获取文件。没有同步功能。**
+> **搜索状态更新（2026-11-18）**：OPDS/正文搜索尚未实现；若实现，客户端提交原始查询，文本分析交给选定的 PG 搜索能力或第三方引擎。后端和查询语义待 `54-搜索架构ADR与PoC.md` §15 的 PoC 决定。
 
 | 原则 | 说明 |
 |------|------|
-| **OPDS 主干** | OPDS 1.2 / 2.0 — 书目发现、全文搜索、文件获取（不含同步） |
+| **OPDS 主干** | OPDS 1.2 / 2.0 — 书目发现、正文搜索 API 目标草案、文件获取（正文搜索未实现；不含同步） |
+| **扩展协议** | RESTful JSON — 上传、管理；正文搜索端点与后端契约待选型 |
 | **同步协议** | Readium Locator（进度定位） + W3C Web Annotation（高亮/注释） |
-| **扩展协议** | RESTful JSON — 上传、词典、管理 |
 | **兼容同步** | KOReader Sync Protocol + WebDAV（第三方阅读器进度同步） |
 | **认证** | Bearer SessionToken + API Key（详见 `15-认证与安全.md`） |
 | **内容协商** | OPDS 路由通过 `Accept` 头区分 Atom XML / JSON-LD |
@@ -61,8 +62,8 @@
                     │ GET  /opds/catalog      │  书目导航 (Atom Feed)
                     │ GET  /opds/v2/catalog   │  书目目录 (JSON-LD)
                     │ GET  /opds/search       │  OpenSearch 描述文档
-                    │ GET  /opds/catalog/search│ 全文搜索 (Atom)
-                    │ GET  /opds/v2/catalog/search│全文搜索 (JSON-LD)
+                    │ GET  /opds/catalog/search│ 计划中的正文搜索 (Atom, 未实现)
+                    │ GET  /opds/v2/catalog/search│计划中的正文搜索 (JSON-LD, 未实现)
                     │ GET  /opds/acquisition/  │  获取/下载 PDF
                     └────────────────────────┘
 
@@ -93,7 +94,7 @@
                     ┌─────────────────────────────┐
                     │   search & sync             │  搜索与同步
                     ├─────────────────────────────┤
-                    │ GET  /api/v1/search           │ 全文搜索
+                    │ GET  /api/v1/search           │ 计划中的正文搜索（未实现）
                     │ GET  /api/v1/sync/pull        │ 增量拉取
                     │ POST /api/v1/sync/push        │ 增量推送
                     └─────────────────────────────┘
@@ -110,7 +111,7 @@
                     ┌─────────────────────────────────┐
                     │   兼容层 (第三方阅读器)           │
                     ├─────────────────────────────────┤
-                    │ /koreader-sync/*                │  KOReader Sync Protocol
+                    │ /koreader/syncs/progress        │  KOReader Sync Protocol
                     │ /webdav/*                       │  WebDAV 进度文件
                     └─────────────────────────────────┘
 ```
@@ -285,23 +286,22 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/">
   <ShortName>PDF 图书馆搜索</ShortName>
-  <Description>全文搜索 PDF 文档内容，支持中日韩分词</Description>
+  <Description>计划中的 PDF/EPUB 正文全文搜索；中日韩语言覆盖与搜索后端待 PoC 验证</Description>
   <Url type="application/atom+xml"
        template="/opds/catalog/search?q={searchTerms}&amp;page={startPage?}&amp;language={language?}"/>
   <Url type="application/opds+json"
        template="/opds/v2/catalog/search?q={searchTerms}&amp;page={startPage?}&amp;language={language?}"/>
-  <Language>zh</Language>
-  <Language>ja</Language>
-  <Language>ko</Language>
+  <!-- 语言列表仅是旧版示例；正文搜索实现并通过语料验收后再公布支持语言。 -->
+  <Language>en</Language>
   <Language>en</Language>
 </OpenSearchDescription>
 ```
 
 ### 2.2 执行搜索（OPDS 1.2）
 
-> **查询契约**：客户端提交用户输入的原始查询（例如 `q=人工智能`），不要求 Web、Flutter 或第三方 OPDS 客户端预先分词。服务端根据部署时选定的搜索后端与 tokenizer，对索引文本和查询使用兼容的规范化规则。查询是否含空格不得作为选择索引或正确性降级的判据。前端分词若保留，只能是可选 UI 优化，不能改变 API 语义。
+> **目标查询契约**：客户端提交用户输入的原始查询；不要求 Web、Flutter 或第三方 OPDS 客户端预先分词。未来由 Rust API 将查询交给所选 PG 搜索能力或第三方引擎。具体查询语义、后端 tokenizer/analyzer 与字段契约尚未决定；查询是否含空格不得被客户端用于自行切分或改变 API 语义。
 
-> 当前仓库尚未实现 OPDS 正文搜索；此处是目标 API 契约。当前已实现搜索仅位于 `GET /api/v1/documents/search`，且只搜索书名/作者。完整搜索后端和 CJK 方案见 `05-分词搜索方案.md`。
+> 当前仓库尚未实现 OPDS 正文搜索；此处是候选 API 草案，不是完整冻结的目标契约。当前已实现搜索仅位于 `GET /api/v1/documents/search`，且只搜索书名/作者。搜索后端与 CJK 能力见 `54-搜索架构ADR与PoC.md` §15，尚待 PoC。
 
 - **GET** `/opds/catalog/search?q=人工%20智能&page=1&limit=20`
 - **Accept**: `application/atom+xml`
@@ -439,9 +439,13 @@
 
 ### 4.4 获取所有文档的进度列表（增量同步）
 
-- **GET** `/api/v1/progression?since=2024-01-14T00:00:00Z`
-- **Response**：只返回 `modified > since` 的进度记录
-- 用于客户端"自从上次同步以来，哪些文档的进度变了"
+- **GET** `/api/v1/progression?since_version=1024`
+- **Response**：只返回 `sync_version > since_version` 的进度记录
+- 用于客户端「自从上次同步以来，哪些文档的进度变了」
+
+> 🔴 **游标已统一为服务端单调序列号**（见 `55-全局架构收敛决议` D-11）。
+> 不使用 `?since=<ISO8601>`：设备时钟偏移或离线攒批会让时间戳游标**漏数据**。
+> 客户端存储上次拿到的最大 `sync_version`，下次带上即可。
 
 ---
 
@@ -649,15 +653,15 @@ Flutter 客户端可创建全类型。Web 端可创建文本型标注，图形�
 
 ## 📤 6. 文档上传（扩展）
 
-> ⚠️ **排雷二十八回应**：512MB VPS 不应直接接收 200MB multipart 上传。改为 **S3 客户端直传**：
+> **上传资源建议（早期 512MB 草案）**：若 API 容器/主机资源受限，较大文件宜采用 S3 客户端直传；小文件 multipart 阈值应按实际部署压测确定。不要将 512MB 固定假定为 Rust 独占内存。
 >
 > ```
 > POST /api/v1/documents/presign-upload → 返回 S3 预签名 PUT URL（7天有效，排雷十二已修正）
 > 客户端直接 PUT 到 S3 → 完全绕过 VPS → 省带宽、不占 Tokio Worker
-> POST /api/v1/documents/confirm → 服务端触发 pdf-extract 分词入库
+> POST /api/v1/documents/confirm → 服务端提取并保存原文/页定位；所选搜索后端建立索引（后端待定）
 > ```
 >
-> 小文件（<10MB EPUB）仍可直接用 `POST /api/v1/documents/upload`（multipart），走传统路径。
+> 小文件（例如 EPUB，大小阈值待部署资源验证）可直接用 `POST /api/v1/documents/upload`（multipart），走传统路径。
 
 - **POST** `/api/v1/documents/presign-upload`
   - `{ "filename": "book.pdf", "content_type": "application/pdf", "size": 104857600 }`
@@ -665,16 +669,16 @@ Flutter 客户端可创建全类型。Web 端可创建文本型标注，图形�
   - 客户端拿到 `upload_url` 后直接 `PUT` 文件到 S3
 - **POST** `/api/v1/documents/confirm`
   - `{ "s3_key": "uploads/xxx/book.pdf", "title": "深入理解计算机系统", "tags": ["CS"] }`
-  - 服务端验证 S3 文件存在 → INSERT documents (status='processing') → 触发后台 pdf-extract
+  - 服务端验证 S3 文件存在 → INSERT documents (status='processing') → 后台提取原文；搜索索引交给所选 backend（待选）
   - Response: `{ "doc_id": 42, "status": "processing" }`
 - **POST** `/api/v1/documents/upload`
   - `multipart/form-data`, file (pdf/epub) + title + tags
-  - 仅用于 <10MB 的小文件。大文件必须走 presign-upload 路径
+  - 用于小文件。大小阈值须按目标部署资源和网关限制验证；大文件可走 presign-upload 路径
   - 服务端自动检测文档类型，能力范围内直接处理（路径 A），超范围的返回提示
   - 路径 A 不产生分页文件（pages/images/thumbs），前端用 PDF.js HTTP Range 请求 original.pdf
 - **POST** `/api/v1/documents/import`
-  - `multipart/form-data`, file (.bookpkg) — CLI 预处理的打包文件直接导入（路径 B）
-  - 服务端解包：元数据 → documents 表 + 逐页数据 → document_content 表 + 文件 → S3
+  - `multipart/form-data`, file (.bookpkg) — CLI 原文提取/预处理的书籍包导入（路径 B）
+  - 服务端解包：元数据 → documents 表 + 逐页原文/定位数据 → 内容存储 + 文件 → S3；正文搜索索引按所选 backend 契约另行生成
 - **PUT** `/api/v1/documents/{doc_id}/pages`
   - `multipart/form-data`, file (.bookpkg) — 路径 A → B 升级：为已有文档补传分页文件
   - 要求 `import_source = 'A'`，只解析 pages/images/thumbs，不重建文档记录
@@ -776,21 +780,19 @@ pub fn encode_file_key(s3_key: &str) -> String {
 
 ---
 
-## 📖 8. 自定义词典管理（扩展）
+## 📖 8. 自定义词典管理（旧版草案，非当前 API）
 
-- **GET** `/api/v1/dictionaries`
-- **POST** `/api/v1/dictionaries` — 副作用：触发全服务热更新
-- **POST** `/api/v1/dictionaries/import`
-- **GET** `/api/v1/dictionaries/export`
-- **DELETE** `/api/v1/dictionaries/{id}`
+> 应用层 Jieba 自定义词典管理属于旧方案，当前不实现这些路由。若选定的数据库扩展或搜索引擎需要词典维护，应采用其原生管理方式或另行设计受控的运维 API。
+>
+> 历史路由：`GET/POST /api/v1/dictionaries`、`POST /api/v1/dictionaries/import`、`GET /api/v1/dictionaries/export`、`DELETE /api/v1/dictionaries/{id}`。不要生成或实现为当前 API。
 
 ---
 
 ## ⚙️ 9. 后台管理（扩展）
 
-- **GET/PUT** `/api/v1/admin/segmenter`
-- **GET/PUT** `/api/v1/admin/search-engine`
-- **POST** `/api/v1/admin/segmenter/test`
+> 应用层 segmenter/词典管理路由属于旧方案，不列为当前 API。
+
+- **GET/PUT** `/api/v1/admin/search-engine` — 仅为候选路由；须待后端选型和 adapter 实现后定义。
 - **GET** `/api/v1/admin/metrics`
 
 ---
@@ -845,10 +847,10 @@ KOReader 有一套轻量的专属同步 API。可通过 Docker 自建 `koreader-
 | 全文搜索 | `GET /opds/catalog/search` | **OPDS 1.2 + OpenSearch** |
 | PDF 下载 | `GET /opds/acquisition/:id` | **OPDS 1.2 标准** |
 | 进度同步 | `GET/PUT /api/v1/progression/:id` | **OPDS Progression 草案** |
-| 增量同步 | `GET /api/v1/progression?since=...` | **OPDS Progression 草案** |
+| 增量同步 | `GET /api/v1/progression?since_version=...` | **OPDS Progression 草案** |
 | 高亮/注释/书签 | `/api/v1/annotations/*` | **W3C Web Annotation + Locator fragments** |
 | 上传 | `/api/v1/documents/upload` | 私有 API |
-| 词典 | `/api/v1/dictionaries/*` | 私有 API |
+| ~~词典~~ | ~~`/api/v1/dictionaries/*`~~ | 旧版应用层分词草案；不属于当前 API |
 | 管理 | `/api/v1/admin/*` | 私有 API |
 | 认证 | `/api/v1/auth/*` | 私有 API |
 | 设备管理 | `DELETE /api/v1/devices/:id` | 排雷二十六回应：用户手动踢掉幽灵设备 |

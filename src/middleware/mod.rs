@@ -1,11 +1,9 @@
 //! 中间件模块
 //!
-//! error.rs — ApiError 全局错误处理层
-//! auth.rs  — JWT 认证中间件（Phase 2）
-//! 参考: clean-axum 两级错误处理
+//! auth.rs — JWT 认证中间件：校验 Bearer Token 并注入 `Claims`
+//!
+//! 错误响应统一由 `crate::util::AppError` 产出，本模块不再手写 JSON。
 
-pub mod error;
 pub mod auth;
-pub use error::ApiError;
 pub use auth::require_auth;
 

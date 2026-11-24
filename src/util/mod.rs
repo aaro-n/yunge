@@ -4,4 +4,4 @@
 
 pub mod errors;
 pub mod jwt;
-pub use errors::AppError;
+pub use errors::{ApiResult, AppError};

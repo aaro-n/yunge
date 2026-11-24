@@ -1,14 +1,13 @@
 //! 认证 Handler — 注册与登录
 //!
-//! 参考: 52-MVP 阶段 3, 15-认证与安全.md
-//!       reference/reference-code/error_handling.rs（两级错误处理）
+//! 路由：POST /api/v1/auth/register, POST /api/v1/auth/login
+//! 参考: blueprints/15-认证与安全.md, blueprints/52-MVP最小可运行计划.md
 
 use axum::{extract::State, http::StatusCode, Json};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use crate::middleware::ApiError;
-
+use crate::util::ApiResult;
 use crate::AppState;
 
 #[derive(Debug, Deserialize)]
@@ -23,32 +22,40 @@ pub struct LoginRequest {
     pub password: String,
 }
 
-/// POST /auth/register
+/// POST /api/v1/auth/register
 pub async fn register(
     State(state): State<AppState>,
     Json(req): Json<RegisterRequest>,
-) -> Result<(StatusCode, Json<Value>), ApiError> {
-    let result = state.auth_service
+) -> ApiResult<(StatusCode, Json<Value>)> {
+    let result = state
+        .auth_service
         .register(&req.username, &req.password)
         .await?;
 
-    Ok((StatusCode::CREATED, Json(json!({
-        "token": result.token,
-        "username": result.username,
-    }))))
+    Ok((
+        StatusCode::CREATED,
+        Json(json!({
+            "token": result.token,
+            "username": result.username,
+        })),
+    ))
 }
 
-/// POST /auth/login
+/// POST /api/v1/auth/login
 pub async fn login(
     State(state): State<AppState>,
     Json(req): Json<LoginRequest>,
-) -> Result<(StatusCode, Json<Value>), ApiError> {
-    let result = state.auth_service
+) -> ApiResult<(StatusCode, Json<Value>)> {
+    let result = state
+        .auth_service
         .login(&req.username, &req.password)
         .await?;
 
-    Ok((StatusCode::OK, Json(json!({
-        "token": result.token,
-        "username": result.username,
-    }))))
+    Ok((
+        StatusCode::OK,
+        Json(json!({
+            "token": result.token,
+            "username": result.username,
+        })),
+    ))
 }

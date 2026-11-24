@@ -1,10 +1,13 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { BookGrid } from './BookGrid'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
-import { fetchBooks, createBook } from '@/api/queries/documents'
+import { fetchBooks, uploadBook } from '@/api/queries/documents'
 import type { Book } from '@/api/types'
-import { Plus, RefreshCw, Upload, X } from 'lucide-react'
+import { Plus, RefreshCw, Upload, X, FileUp } from 'lucide-react'
+
+const PAGE_SIZE = 24
+const MAX_UPLOAD_MB = 200
 
 export function LibraryPage() {
   const [books, setBooks] = useState<Book[]>([])
@@ -14,17 +17,18 @@ export function LibraryPage() {
   const [error, setError] = useState<string | null>(null)
   const [showAddForm, setShowAddForm] = useState(false)
 
-  // 新增表单
+  // 上传表单
+  const [file, setFile] = useState<File | null>(null)
   const [newTitle, setNewTitle] = useState('')
   const [newAuthor, setNewAuthor] = useState('')
-  const [newMimeType, setNewMimeType] = useState('application/pdf')
-  const [adding, setAdding] = useState(false)
+  const [uploading, setUploading] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const loadBooks = useCallback(async (p: number) => {
     setLoading(true)
     setError(null)
     try {
-      const data = await fetchBooks(p, 24)
+      const data = await fetchBooks(p, PAGE_SIZE)
       setBooks(data.books)
       setTotal(data.total)
     } catch (err) {
@@ -38,30 +42,40 @@ export function LibraryPage() {
     void loadBooks(page)
   }, [page, loadBooks])
 
-  const handleAdd = async (e: React.FormEvent) => {
+  const resetForm = () => {
+    setFile(null)
+    setNewTitle('')
+    setNewAuthor('')
+    if (fileInputRef.current) fileInputRef.current.value = ''
+  }
+
+  const handleUpload = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!newTitle.trim()) return
-    setAdding(true)
+    if (!file) {
+      setError('请选择 PDF 或 EPUB 文件')
+      return
+    }
+    if (file.size > MAX_UPLOAD_MB * 1024 * 1024) {
+      setError(`文件不能超过 ${MAX_UPLOAD_MB} MB`)
+      return
+    }
+
+    setUploading(true)
+    setError(null)
     try {
-      await createBook({
-        title: newTitle.trim(),
-        author: newAuthor.trim() || undefined,
-        mime_type: newMimeType,
-        file_path: '',
-        file_size: 0,
-      })
-      setNewTitle('')
-      setNewAuthor('')
+      await uploadBook(file, newTitle, newAuthor)
+      resetForm()
       setShowAddForm(false)
-      void loadBooks(page)
+      setPage(1)
+      void loadBooks(1)
     } catch (err) {
-      setError(err instanceof Error ? err.message : '添加失败')
+      setError(err instanceof Error ? err.message : '上传失败')
     } finally {
-      setAdding(false)
+      setUploading(false)
     }
   }
 
-  const totalPages = Math.ceil(total / 24)
+  const totalPages = Math.ceil(total / PAGE_SIZE)
 
   return (
     <div className="space-y-6">
@@ -69,9 +83,7 @@ export function LibraryPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">书架</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            共 {total} 本书
-          </p>
+          <p className="mt-1 text-sm text-muted-foreground">共 {total} 本书</p>
         </div>
         <div className="flex items-center gap-2">
           <Button
@@ -84,7 +96,7 @@ export function LibraryPage() {
           </Button>
           <Button size="sm" onClick={() => setShowAddForm(!showAddForm)}>
             <Plus className="mr-1 h-4 w-4" />
-            添加
+            上传
           </Button>
         </div>
       </div>
@@ -96,44 +108,54 @@ export function LibraryPage() {
         </div>
       )}
 
-      {/* 添加表单 */}
+      {/* 上传表单 */}
       {showAddForm && (
-        <form onSubmit={(e) => { handleAdd(e).catch(console.error) }} className="rounded-lg border border-border bg-card p-4">
+        <form onSubmit={(e) => { handleUpload(e).catch(console.error) }} className="rounded-lg border border-border bg-card p-4">
           <div className="mb-3 flex items-center justify-between">
-            <h3 className="font-medium">添加书籍</h3>
+            <h3 className="font-medium">上传书籍</h3>
             <button
               type="button"
-              onClick={() => setShowAddForm(false)}
+              onClick={() => { setShowAddForm(false); resetForm() }}
               className="text-muted-foreground hover:text-foreground"
+              aria-label="关闭"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
-          <div className="grid gap-3 sm:grid-cols-3">
+
+          <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border p-6 text-center hover:border-primary/50">
+            <FileUp className="h-6 w-6 text-muted-foreground" />
+            <span className="text-sm">
+              {file ? file.name : '点击选择 PDF / EPUB 文件'}
+            </span>
+            <span className="text-xs text-muted-foreground">
+              单个文件不超过 {MAX_UPLOAD_MB} MB，服务端会校验真实文件类型
+            </span>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".pdf,.epub,application/pdf,application/epub+zip"
+              className="hidden"
+              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            />
+          </label>
+
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <Input
-              placeholder="书名 *"
+              placeholder="书名（留空则用文件名）"
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
-              required
-              autoFocus
             />
             <Input
               placeholder="作者"
               value={newAuthor}
               onChange={(e) => setNewAuthor(e.target.value)}
             />
-            <select
-              value={newMimeType}
-              onChange={(e) => setNewMimeType(e.target.value)}
-              className="flex h-10 w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              <option value="application/pdf">PDF</option>
-              <option value="application/epub+zip">EPUB</option>
-            </select>
           </div>
-          <Button type="submit" className="mt-3" disabled={adding}>
+
+          <Button type="submit" className="mt-3" disabled={uploading || !file}>
             <Upload className="mr-1 h-4 w-4" />
-            {adding ? '添加中...' : '确认添加'}
+            {uploading ? '上传中...' : '开始上传'}
           </Button>
         </form>
       )}

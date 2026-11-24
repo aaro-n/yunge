@@ -1,5 +1,7 @@
 # Rust 项目结构 — 代码组织和模块划分
 
+> **搜索职责更新（2026-11-19）**：本文仍包含较早的 segmenter/Jieba 结构草案。当前在线搜索分词交由选定的 PostgreSQL 搜索能力或第三方搜索引擎；Rust 服务不初始化应用层分词器。下方 `segmenter`、词典路由、`jieba-rs` Cargo 示例均为历史方案，不是当前模块/依赖要求；搜索 backend adapter 待 `54-搜索架构ADR与PoC.md` §15 的 PoC 决定。
+
 > **⚠️ 模块结构权威文档**：[51-模块化切割方案.md](51-模块化切割方案.md)（从文档到代码的精确切割）+ [49-模块依赖与 mod.rs 设计.md](49-模块依赖与 mod.rs 设计.md)（mod.rs + 重导出）。
 > **更新日期**：2026-07-16
 > **参考基准**：
@@ -221,11 +223,10 @@ async fn main() -> anyhow::Result<()> {
     // 4. 初始化 S3 客户端
     let s3 = config::init_s3(&cfg).await;
 
-    // 5. 初始化分词引擎
-    let segmenter = service::segment_service::init_segmenter(&cfg)?;
-
-    // 6. 组装 AppState
-    let state = AppState { pool, redis, s3, segmenter };
+    // 5. 组装 AppState
+    // 在线搜索文本分析交给选定的 PostgreSQL 搜索能力或第三方引擎；
+    // 此处不初始化应用层分词器。
+    let state = AppState { pool, redis, s3 };
 
     // 7. 构建路由
     let app = handler::build_routes(state)
@@ -244,7 +245,7 @@ async fn main() -> anyhow::Result<()> {
 
 /// 应用状态（在 main.rs 中初始化，注入到所有 handler）
 ///
-/// 字段命名约定：所有外部资源（pool/redis/s3） + 业务服务（svc_xxx）+ 共享组件（event_bus/segmenter）
+/// 字段命名约定：所有外部资源（pool/redis/s3） + 业务服务（svc_xxx）+ 共享组件（event_bus）
 /// 完整服务字段见 37-事件总线与副作用.md。
 pub struct AppState {
     // ===== 外部资源 =====
@@ -253,7 +254,6 @@ pub struct AppState {
     pub s3: aws_sdk_s3::Client,
 
     // ===== 共享组件 =====
-    pub segmenter: Arc<service::Segmenter>,
     pub event_bus: Arc<EventBus>,
 
     // ===== 业务服务（按需注入，避免 handler 直接持有 repo）=====
@@ -281,26 +281,26 @@ use super::AppState;
 
 pub fn build_routes(state: AppState) -> Router {
     // ===== OPDS 主干（标准协议）=====
+    // 注意：Axum 0.7 用 `:param` 与 `*rest`；`{param}` / `{*rest}` 是 0.8 语法。
     let opds = Router::new()
         .route("/opds/catalog", get(opds_handler::navigation_feed))
-        .route("/opds/catalog/{*path}", get(opds_handler::acquisition_feed))
+        .route("/opds/catalog/*path", get(opds_handler::acquisition_feed))
         .route("/opds/search", get(opds_handler::search_descriptor))
         .route("/opds/catalog/search", get(opds_handler::search_feed))
         .route("/opds/v2/catalog", get(opds_handler::catalog_v2))
         .route("/opds/v2/catalog/search", get(opds_handler::search_v2))
-        .route("/opds/acquisition/{id}", get(opds_handler::download))
-        .route("/opds/acquisition/{id}", get(opds_handler::download));
+        .route("/opds/acquisition/:id", get(opds_handler::download));
 
     // ===== 进度同步（OPDS Progression 草案格式）=====
     let progression = Router::new()
-        .route("/api/v1/progression", get(progression_handler::list_all))         // GET ?since=
-        .route("/api/v1/progression/{id}",
+        .route("/api/v1/progression", get(progression_handler::list_all))       // GET ?since_version=
+        .route("/api/v1/progression/:id",
             get(progression_handler::get).put(progression_handler::update));
 
     // ===== 标记（W3C Web Annotation + Locator fragments）=====
     let annotations = Router::new()
-        .route("/api/v1/annotations", get(annotation_handler::list_by_doc))       // GET ?document_id=&since=
-        .route("/api/v1/annotations/{id}",
+        .route("/api/v1/annotations", get(annotation_handler::list_by_doc))      // GET ?document_id=&since_version=
+        .route("/api/v1/annotations/:id",
             post(annotation_handler::create)
             .put(annotation_handler::update)
             .delete(annotation_handler::delete));
@@ -317,7 +317,7 @@ pub fn build_routes(state: AppState) -> Router {
     let api_keys = Router::new()
         .route("/api/v1/auth/api-keys",
             get(auth_handler::list_api_keys).post(auth_handler::create_api_key))
-        .route("/api/v1/auth/api-keys/{id}", delete(auth_handler::delete_api_key))
+        .route("/api/v1/auth/api-keys/:id", delete(auth_handler::delete_api_key))
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
             middleware::auth::require_auth,
@@ -326,11 +326,7 @@ pub fn build_routes(state: AppState) -> Router {
     // ===== 需认证的扩展 API（标记已统一为 W3C Web Annotation）=====
     let api = Router::new()
         .route("/api/v1/documents/upload", post(document_handler::upload))
-        .route("/api/v1/documents/{id}/status", get(document_handler::status))
-        .route("/api/v1/dictionaries",
-            get(admin_handler::list_dict)
-            .post(admin_handler::add_word))
-        .route("/api/v1/dictionaries/{id}", delete(admin_handler::delete_word))
+        .route("/api/v1/documents/:id/status", get(document_handler::status))
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
             middleware::auth::require_auth,
@@ -338,13 +334,10 @@ pub fn build_routes(state: AppState) -> Router {
 
     // ===== 管理员路由 =====
     let admin = Router::new()
-        .route("/api/v1/admin/segmenter",
-            get(admin_handler::get_segmenter_config)
-            .put(admin_handler::update_segmenter_config))
+        // 正文搜索 backend/tokenizer 未选型；adapter 完成后再注册具体管理 API。
         .route("/api/v1/admin/search-engine",
             get(admin_handler::get_search_config)
             .put(admin_handler::update_search_config))
-        .route("/api/v1/admin/segmenter/test", post(admin_handler::test_segment))
         .route("/api/v1/admin/metrics", get(admin_handler::metrics))
         .route_layer(middleware::from_fn_with_state(
             state.clone(),
@@ -356,7 +349,9 @@ pub fn build_routes(state: AppState) -> Router {
         .route("/health", get(|| async { axum::Json(serde_json::json!({"status": "ok"})) }));
 
     // ===== KOReader Sync 兼容层（路由前缀与 29-第三方阅读器兼容方案.md 保持一致）=====
-    // 路径使用 KOReader 官方协议格式：/koreader/syncs/progress/{document_hash}
+    // 路径使用 KOReader 官方协议格式：/koreader/syncs/progress/:document_hash
+    // ⚠️ Axum 0.7 的路径参数写法是 `:name`；`{name}` 属于 Axum 0.8，
+    //    在 0.7 下会被当成字面量路径，导致真机请求全部 404。
     // 文档参考：https://github.com/koreader/koreader-sync-server/blob/master/config/routes.lua
     let koreader = Router::new()
         .route("/koreader/users/create",
@@ -365,17 +360,17 @@ pub fn build_routes(state: AppState) -> Router {
             get(koreader_handler::auth_user))
         .route("/koreader/syncs/progress",
             put(koreader_handler::update_progress))
-        .route("/koreader/syncs/progress/{document_hash}",
+        .route("/koreader/syncs/progress/:document_hash",
             get(koreader_handler::get_progress))
         .route("/koreader/healthcheck", get(koreader_handler::healthcheck));
 
     // ===== Kobo 兼容层（详见 29-第三方阅读器兼容方案.md）=====
     let kobo = Router::new()
-        .route("/kobo/{api_key}/v1/library/sync",
+        .route("/kobo/:api_key/v1/library/sync",
             get(kobo_handler::sync))
-        .route("/kobo/{api_key}/v1/library/{doc_id}/state",
+        .route("/kobo/:api_key/v1/library/:doc_id/state",
             put(kobo_handler::update_state))
-        .route("/kobo/{api_key}/v1/library/{doc_id}",
+        .route("/kobo/:api_key/v1/library/:doc_id",
             get(kobo_handler::get_metadata));
 
     Router::new()
@@ -454,7 +449,7 @@ edition = "2021"
 
 [features]
 default = []
-tantivy-search = ["tantivy"]  # 开启第 3 层 Tantivy 搜索
+# 正文搜索依赖/feature 由后端选型 PoC 决定；当前不启用 Tantivy 搜索 feature。
 
 [dependencies]
 # 异步运行时
@@ -475,11 +470,8 @@ redis = { version = "0.25", features = ["tokio-comp", "connection-manager"] }
 aws-sdk-s3 = "1"
 aws-config = "1"
 
-# 中文分词
-jieba-rs = "0.7"
-
-# 嵌入式全文搜索（第 3 层，可选）
-tantivy = { version = "0.22", optional = true }
+# 在线搜索 tokenizer/analyzer 由部署所选的 PostgreSQL 搜索能力或第三方引擎提供；
+# 未选 backend 前不加入 Jieba/Tantivy 依赖。
 
 # PDF 处理
 pdf-extract = "0.12"
@@ -535,7 +527,7 @@ tokio-test = "0.4"
 | `internal/service/opds_service.go` | `src/service/opds_service.rs` | 结构体方法 → `impl` 块 |
 | `internal/middleware/auth.go` | `src/middleware/auth.rs` | Gin 中间件 → Axum `from_fn` |
 | `internal/util/errors.go` | `src/util/errors.rs` | 自定义 error → `thiserror::Error` derive |
-| `internal/util/segment.go` | `src/util/segment.rs` | `gse/jieba` → `jieba-rs` |
+| `internal/util/segment.go` | — | 旧 Go 应用层分词实现；当前 Rust 在线搜索不设置对应模块 |
 | `internal/repository/user_repo.go` | `src/repository/user_repo.rs` | `database/sql` → `sqlx::query_as!` |
 | `go.mod` | `Cargo.toml` | Go modules → Cargo crates |
 
@@ -579,7 +571,7 @@ src/
 >
 > 字段扩展规则：
 > - 外部资源（pool/redis/s3）→ 放最前
-> - 共享组件（event_bus/segmenter）→ 中间
+> - 共享组件（event_bus）→ 中间
 > - 业务服务（svc_xxx）→ 最后，按字母顺序
 > - 新增服务时只追加到 `service` 字段，不修改其他字段
 
@@ -592,8 +584,8 @@ src/
 
 // 简化版示意（路径前缀以主路由区为准）：
 // let koreader = Router::new()
-//     .route("/koreader/syncs/progress/{document_hash}", get(koreader_handler::get_progress))
-//     .route("/koreader/syncs/progress",                   put(koreader_handler::update_progress));
+//     .route("/koreader/syncs/progress/:document_hash", get(koreader_handler::get_progress))
+//     .route("/koreader/syncs/progress",                    put(koreader_handler::update_progress));
 ```
 
 ### Cargo.toml 补充依赖

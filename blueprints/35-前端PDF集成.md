@@ -467,8 +467,10 @@ export function useAnnotationCreator(documentId: number) {
         'source': `/api/v1/documents/${documentId}`,
         'selector': {
           'type': 'FragmentSelector',
-          'value': `page=${pending.page}&viewrect=${pending.rects.map(r => 
-            `${r.x.toFixed(0)},${r.y.toFixed(0)},${r.w.toFixed(0)},${r.h.toFixed(0)}`
+          // ⚠️ 必须用 4 位小数：PDF 用户坐标是 0~1 归一化浮点，
+          // toFixed(0) 会把 0.33 变成 0，导致高亮框全部塌缩到左上角。
+          'value': `page=${pending.page}&viewrect=${pending.rects.map(r =>
+            `${r.x.toFixed(4)},${r.y.toFixed(4)},${r.w.toFixed(4)},${r.h.toFixed(4)}`
           ).join(';')}`,
           'conformsTo': 'http://tools.ietf.org/rfc/rfc3778',
         },

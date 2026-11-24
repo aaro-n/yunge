@@ -11,11 +11,11 @@ use crate::domain::User;
 use crate::repository::UserRepo;
 use crate::util::AppError;
 
-pub struct PgUserRepo {
+pub struct SqliteUserRepo {
     pool: SqlitePool,
 }
 
-impl PgUserRepo {
+impl SqliteUserRepo {
     pub fn new(pool: SqlitePool) -> Self {
         Self { pool }
     }
@@ -44,12 +44,25 @@ fn row_to_user(row: &SqliteRow) -> User {
 }
 
 #[async_trait]
-impl UserRepo for PgUserRepo {
+impl UserRepo for SqliteUserRepo {
     async fn find_by_username(&self, username: &str) -> Result<Option<User>, AppError> {
         let row = sqlx::query(
-            "SELECT id, username, password_hash, role, created_at, updated_at FROM users WHERE username = ?",
+            "SELECT id, username, password_hash, role, created_at, updated_at \
+             FROM users WHERE username = ?",
         )
         .bind(username)
+        .fetch_optional(&self.pool)
+        .await?;
+
+        Ok(row.as_ref().map(row_to_user))
+    }
+
+    async fn find_by_id(&self, id: i64) -> Result<Option<User>, AppError> {
+        let row = sqlx::query(
+            "SELECT id, username, password_hash, role, created_at, updated_at \
+             FROM users WHERE id = ?",
+        )
+        .bind(id)
         .fetch_optional(&self.pool)
         .await?;
 
@@ -59,7 +72,8 @@ impl UserRepo for PgUserRepo {
     async fn create(&self, user: &User) -> Result<User, AppError> {
         let mut tx = self.pool.begin().await?;
         sqlx::query(
-            "INSERT INTO users (username, password_hash, role, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO users (username, password_hash, role, created_at, updated_at) \
+             VALUES (?, ?, ?, ?, ?)",
         )
         .bind(&user.username)
         .bind(&user.password_hash)
@@ -76,11 +90,7 @@ impl UserRepo for PgUserRepo {
 
         Ok(User {
             id,
-            username: user.username.clone(),
-            password_hash: user.password_hash.clone(),
-            role: user.role.clone(),
-            created_at: user.created_at,
-            updated_at: user.updated_at,
+            ..user.clone()
         })
     }
 }
@@ -88,46 +98,42 @@ impl UserRepo for PgUserRepo {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::db;
 
     async fn setup_test_db() -> SqlitePool {
-        let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
-        sqlx::query(
-            "CREATE TABLE users (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                username TEXT NOT NULL UNIQUE,
-                password_hash TEXT NOT NULL,
-                role TEXT NOT NULL DEFAULT 'user',
-                created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL
-            )",
-        )
-        .execute(&pool)
-        .await
-        .unwrap();
+        let pool = sqlx::sqlite::SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect_with(db::connect_options("sqlite::memory:").expect("sqlite options"))
+            .await
+            .expect("connect in-memory sqlite");
+        db::run_migrations(&pool).await.expect("run migrations");
         pool
     }
 
     #[tokio::test]
     async fn create_and_find_user() {
         let pool = setup_test_db().await;
-        let repo = PgUserRepo::new(pool);
+        let repo = SqliteUserRepo::new(pool);
 
         let user = User::new("alice".into(), "hash123".into());
-        let created = repo.create(&user).await.unwrap();
-        assert_eq!(created.id, 1);
+        let created = repo.create(&user).await.expect("create");
+        assert!(created.id > 0);
         assert_eq!(created.username, "alice");
 
-        let found = repo.find_by_username("alice").await.unwrap();
-        assert!(found.is_some());
-        assert_eq!(found.unwrap().username, "alice");
+        let found = repo.find_by_username("alice").await.expect("find");
+        let found = found.expect("alice exists");
+        assert_eq!(found.username, "alice");
+
+        let by_id = repo.find_by_id(created.id).await.expect("find by id");
+        assert_eq!(by_id.map(|u| u.username).as_deref(), Some("alice"));
     }
 
     #[tokio::test]
     async fn find_nonexistent_user() {
         let pool = setup_test_db().await;
-        let repo = PgUserRepo::new(pool);
+        let repo = SqliteUserRepo::new(pool);
 
-        let found = repo.find_by_username("nobody").await.unwrap();
+        let found = repo.find_by_username("nobody").await.expect("find");
         assert!(found.is_none());
     }
 }

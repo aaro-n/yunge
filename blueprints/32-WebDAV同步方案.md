@@ -360,7 +360,7 @@ pub async fn propfind(
     ).into_response())
 }
 
-/// GET — 读取 progress.xml
+/// GET — 读取进度文件（返回 Lua Table 文本，**绝不是 XML**）
 pub async fn get(
     State(svc): State<Arc<WebDavService>>,
     Extension(user): Extension<UserContext>,
@@ -370,22 +370,23 @@ pub async fn get(
     if user_id != user.user_id {
         return Err(AppError::Forbidden("无权访问其他用户".into()));
     }
-    let doc_hash = file.trim_end_matches(".xml");
+    // KOReader 写入的是 `{doc_hash}.xml`，但内容是 Lua Table；
+    // 若客户端省略扩展名也要兼容
+    let doc_hash = file.strip_suffix(".xml").unwrap_or(&file);
 
     match svc.get(user_id, doc_hash).await? {
-        Some(pkg) => {
-            let xml = WebDavService::<MockWebDavRepo>::to_xml(&pkg)?;
-            Ok((
-                StatusCode::OK,
-                [("content-type", "application/xml; charset=utf-8")],
-                xml,
-            ).into_response())
-        }
-        None => Err(AppError::NotFound("progress not found".into())),
+        Some(lua) => Ok((
+            StatusCode::OK,
+            // 客户端按文本解析，用 text/plain 避免中间层做 XML 处理
+            [("content-type", "text/plain; charset=utf-8")],
+            lua,
+        ).into_response()),
+        // 与 1.3 节一致：文件不存在返回 200 + 空体，不返回 404
+        None => Ok((StatusCode::OK, [("content-length", "0")]).into_response()),
     }
 }
 
-/// PUT — 写入 progress.xml
+/// PUT — 写入进度文件（Body 是 Lua Table 文本）
 pub async fn put(
     State(svc): State<Arc<WebDavService>>,
     Extension(user): Extension<UserContext>,
@@ -395,11 +396,12 @@ pub async fn put(
     if user_id != user.user_id {
         return Err(AppError::Forbidden("无权访问其他用户".into()));
     }
-    let doc_hash = file.trim_end_matches(".xml");
+    let doc_hash = file.strip_suffix(".xml").unwrap_or(&file);
     let body_str = std::str::from_utf8(&body)
-        .map_err(|_| AppError::BadRequest("body 不是 UTF-8".into()))?;
-    let pkg = WebDavService::<MockWebDavRepo>::parse_xml(body_str)?;
-    svc.put(user_id, doc_hash, pkg).await?;
+        .map_err(|_| AppError::InvalidInput("body 不是 UTF-8".into()))?;
+
+    // Service 内部用 KoreaderProgressLua::from_lua_str 解析后落库
+    svc.put(user_id, doc_hash, body_str).await?;
     Ok((StatusCode::CREATED, [("content-length", "0")]).into_response())
 }
 
@@ -415,19 +417,22 @@ pub async fn mkcol(
 
 ### 4.7 路由注册
 
+⚠️ **Axum 0.7 使用 `:user_id` 语法**（`{user_id}` 是 Axum 0.8 的语法；本项目锁定 0.7，
+写成 `{}` 会导致启动时 panic 或该路由永久 404）。
+
 ```rust
-// src/handler/mod.rs
+// src/handler/mod.rs（Axum 0.7）
 
 // ===== WebDAV 进度同步 =====
 let webdav = Router::new()
-    .route("/webdav/",               options(webdav_handler::options))
-    .route("/webdav/",               propfind(webdav_handler::propfind))
-    .route("/webdav/{user_id}/",     propfind(webdav_handler::propfind))
-    .route("/webdav/{user_id}/{file}", get(webdav_handler::get))
-    .route("/webdav/{user_id}/{file}", put(webdav_handler::put))
-    .route("/webdav/{user_id}/",     mkcol(webdav_handler::mkcol))
+    .route("/webdav",                 options(webdav_handler::options).propfind(webdav_handler::propfind))
+    .route("/webdav/:user_id",        options(webdav_handler::options).propfind(webdav_handler::propfind).mkcol(webdav_handler::mkcol))
+    .route(
+        "/webdav/:user_id/:file",
+        get(webdav_handler::get).put(webdav_handler::put),
+    )
     // 整个 webdav 子树用 Basic Auth
-    .route_layer(middleware::from_fn(webdav_auth_middleware));
+    .route_layer(middleware::from_fn_with_state(state.clone(), webdav_auth_middleware));
 ```
 
 ### 4.8 认证中间件

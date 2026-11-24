@@ -12,6 +12,9 @@ export const BookSchema = z.object({
   page_count: z.number(),
   cover_path: z.string(),
   file_size: z.number(),
+  // 后端已回传；旧缓存响应缺失时给默认值，避免整页校验失败
+  metadata_json: z.string().default('{}'),
+  has_file: z.boolean().default(false),
   created_at: z.string(),
   updated_at: z.string(),
 })

@@ -1054,7 +1054,7 @@ pub struct Document {
 // 完整路由表以 06-Rust项目结构.md 中 build_routes() 为准
 let koreader = Router::new()
     .route("/koreader/syncs/progress", put(koreader_handler::update_progress))
-    .route("/koreader/syncs/progress/{document}", get(koreader_handler::get_progress))
+    .route("/koreader/syncs/progress/:document", get(koreader_handler::get_progress))
     .route("/koreader/users/auth", get(koreader_handler::auth_user))
     .layer(middleware::from_fn(koreader_handler::koreader_auth_middleware));
 ```

@@ -3,7 +3,8 @@
 > **定位**：把 `14-导入CLI工具.md` 的"功能描述"落地为可执行的 `clap` 子命令树。
 > **设计原则**：所有错误都用 `thiserror` + `ExitCode`，退出码 0/1/2/130 标准化。
 > **参考基准**：[fd](https://github.com/sharkdp/fd) / [ripgrep](https://github.com/BurntSushi/ripgrep) / [git](https://github.com/git/git) / [cargo](https://github.com/rust-lang/cargo) 的 CLI 设计风格。
-> **更新日期**：2026-07-14
+> **更新日期**：2026-11-18
+> **搜索职责更新**：`book-import` 提取并打包原文，不承担在线搜索分词或生成搜索后端内部 tokens。旧流程中的 Jieba 项属于历史草案；当前后端选型见 `54-搜索架构ADR与PoC.md` §15。
 
 ---
 
@@ -471,7 +472,7 @@ pub fn run(args: &CompletionArgs) -> Result<ExitCode, AppError> {
    ✅ 解析：EPUB，34 章节
    ✅ 封面：2.3 MB
    ✅ 文本提取：285,000 字
-   ✅ 分词：jieba-rs (zh)
+    ✅ 提取原文与页/章节定位；不生成在线搜索分词结果
    ✅ 预览图：34 张，1.2 MB 总
    ⏱️  耗时：8.3 秒
    📁 输出：/out/三体.bookpkg (45 MB)

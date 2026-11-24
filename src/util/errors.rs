@@ -1,9 +1,18 @@
-//! 统一应用错误类型
+//! 统一应用错误类型 —— 全站唯一错误响应出口
 //!
-//! 参考: 43-错误处理策略.md, reference/reference-code/error_handling.rs
-//!       蓝图要求 15+ 变体，覆盖认证/验证/资源/冲突/基础设施
+//! 设计要点：
+//!   * 只有 `AppError` 实现 `IntoResponse`，Handler / Middleware 全部返回它，
+//!     避免出现两套 `{"error": ...}` 结构；
+//!   * 5xx 一律对外脱敏，细节只写日志；
+//!   * `type` 是稳定的机器可读 slug，前端可据此做兜底（如 unauthorized → 登出）。
+//!
+//! 参考: blueprints/43-错误处理策略.md
 
-use axum::{http::StatusCode, response::{IntoResponse, Response}, Json};
+use axum::{
+    http::StatusCode,
+    response::{IntoResponse, Response},
+    Json,
+};
 use serde_json::json;
 
 #[derive(Debug, thiserror::Error)]
@@ -65,38 +74,69 @@ pub enum AppError {
     Internal(String),
 }
 
+/// Handler 层的便捷返回类型
+pub type ApiResult<T> = Result<T, AppError>;
+
+impl AppError {
+    /// 稳定的机器可读错误码（前端用于分支处理）
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Self::Unauthorized(_) => "unauthorized",
+            Self::Forbidden(_) => "forbidden",
+            Self::InvalidInput(_) | Self::InvalidFile(_) => "invalid_request",
+            Self::NotFound(_) => "not_found",
+            Self::Conflict(_) => "conflict",
+            Self::RateLimit(_) => "rate_limit",
+            _ => "internal_error",
+        }
+    }
+
+    /// HTTP 状态码
+    pub fn status(&self) -> StatusCode {
+        match self {
+            Self::Unauthorized(_) => StatusCode::UNAUTHORIZED,
+            Self::Forbidden(_) => StatusCode::FORBIDDEN,
+            Self::InvalidInput(_) | Self::InvalidFile(_) => StatusCode::BAD_REQUEST,
+            Self::NotFound(_) => StatusCode::NOT_FOUND,
+            Self::Conflict(_) => StatusCode::CONFLICT,
+            Self::RateLimit(_) => StatusCode::TOO_MANY_REQUESTS,
+            _ => StatusCode::INTERNAL_SERVER_ERROR,
+        }
+    }
+
+    /// 对外可见的消息：4xx 原样返回，5xx 一律脱敏
+    fn public_message(&self) -> String {
+        match self {
+            Self::Unauthorized(m)
+            | Self::Forbidden(m)
+            | Self::InvalidInput(m)
+            | Self::InvalidFile(m)
+            | Self::NotFound(m)
+            | Self::Conflict(m)
+            | Self::RateLimit(m) => m.clone(),
+            Self::Database(_) => "数据库错误".into(),
+            Self::Cache(_) | Self::Storage(_) | Self::Search(_) => "服务暂不可用".into(),
+            Self::PdfProcessing(_) | Self::EpubProcessing(_) | Self::Serde(_) => {
+                "服务器内部错误".into()
+            }
+            Self::Config(_) | Self::Internal(_) => "内部服务器错误".into(),
+        }
+    }
+}
+
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
-        let (status, msg) = match &self {
-            AppError::Unauthorized(m) => (StatusCode::UNAUTHORIZED, m.clone()),
-            AppError::Forbidden(m) => (StatusCode::FORBIDDEN, m.clone()),
-            AppError::InvalidInput(m) => (StatusCode::BAD_REQUEST, m.clone()),
-            AppError::InvalidFile(m) => (StatusCode::BAD_REQUEST, m.clone()),
-            AppError::NotFound(m) => (StatusCode::NOT_FOUND, m.clone()),
-            AppError::Conflict(m) => (StatusCode::CONFLICT, m.clone()),
-            AppError::RateLimit(m) => (StatusCode::TOO_MANY_REQUESTS, m.clone()),
-            AppError::Database(_) => (StatusCode::INTERNAL_SERVER_ERROR, "数据库错误".into()),
-            AppError::Cache(_) | AppError::Storage(_) | AppError::Search(_) => {
-                (StatusCode::INTERNAL_SERVER_ERROR, "服务暂不可用".into())
-            }
-            AppError::PdfProcessing(_) | AppError::EpubProcessing(_) | AppError::Serde(_) => {
-                (StatusCode::INTERNAL_SERVER_ERROR, "服务器内部错误".into())
-            }
-            AppError::Config(_) => (StatusCode::INTERNAL_SERVER_ERROR, self.to_string()),
-            AppError::Internal(_) => (StatusCode::INTERNAL_SERVER_ERROR, "内部服务器错误".into()),
-        };
+        let status = self.status();
+
+        if status.is_server_error() {
+            // 只为 5xx 记录完整错误链，4xx 属于正常业务流
+            tracing::error!(error = %self, kind = self.kind(), "请求处理失败");
+        }
 
         let body = json!({
-            "error": msg,
-            "type": match status.as_u16() {
-                400 => "invalid_request",
-                401 => "unauthorized",
-                403 => "forbidden",
-                404 => "not_found",
-                409 => "conflict",
-                429 => "rate_limit",
-                _ => "internal_error",
-            }
+            "error": self.public_message(),
+            "type": self.kind(),
+            "status": status.as_u16(),
         });
 
         (status, Json(body)).into_response()

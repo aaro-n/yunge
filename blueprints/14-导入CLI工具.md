@@ -1,8 +1,9 @@
 # 导入 CLI 工具 — 独立 Rust 命令行工具
 
-> **更新日期**：2026-07-16
+> **更新日期**：2026-11-18
 >
 > **定位**：独立于服务端和阅读器客户端的纯 Rust CLI 工具。处理服务端不擅长的重型任务（OCR、扫描件、超大PDF、特殊语言EPUB、MOBI格式转换），输出标准 `.bookpkg` 压缩包上传到服务端。轻量 EPUB（CJK/空格语言 <50MB）服务端可直接处理（见 `03-技术架构.md`）。
+> **搜索职责（2026-11-18）**：CLI 提取、转换和打包书籍原文；不负责在线搜索分词，也不生成供 PostgreSQL/第三方搜索引擎直接使用的 tokens。后端通过 API/任务接收原文并建立自身索引，见 `54-搜索架构ADR与PoC.md` §15。
 > **CLI 设计参考**：
 > - [filebrowser/filebrowser](https://github.com/filebrowser/filebrowser) `cmd/root.go` — Cobra 子命令 + Viper 配置的 Go 参考，可映射为 Rust `clap` + `config`
 > - [filebrowser/filebrowser](https://github.com/filebrowser/filebrowser) `http/tus_handlers.go` — TUS 断点续传上传，大文件导入的 RFC 参考
@@ -30,18 +31,18 @@
 
 ## 二、处理能力
 
-### 服务端 vs CLI 分工
+### 服务端 vs CLI 分工（资源阈值待部署压测）
 
 CLI 处理服务端**做不了或做不好**的场景。服务端只处理能力范围内的（详见 `03-技术架构.md`）。
 
 | 场景 | 服务端 (Rust应用 1vCPU+512MB) | CLI | 说明 |
 |------|:---:|:---:|------|
-| PDF 文字版, CJK/空格语言, <200MB | ✅ | — | `pdf-extract` 内存 ~60MB |
-| PDF 扫描件（无文字层） | ❌ | ✅ | Tesseract OCR 需 200-400MB |
-| PDF > 200MB | ❌ | ✅ | 内存扛不住 |
-| PDF 特殊语言（泰语/阿拉伯语） | ❌ | ✅ | 服务端不装对应分词 |
-| EPUB, CJK/空格语言, <50MB | ✅ | — | 解压 + 去标签，内存 ~20MB |
-| EPUB, 特殊语言/超大/大量图片 | — | ✅ | 需对应分词 + 图片渲染 |
+| PDF 文字版，且满足服务端实际解析/资源限制 | ✅ | 可选 | `pdf-extract` 峰值需用目标文档压测 |
+| PDF 扫描件（无文字层） | 需 OCR 方案/资源评估 | ✅ | Tesseract OCR 峰值因模型和并发而异 |
+| 超出服务端解析或资源阈值的 PDF | ❌ | ✅ | 以目标部署测试确定阈值，不把旧 200MB 视为固定边界 |
+| PDF 特殊语言（泰语/阿拉伯语） | 按提取效果与资源决定 | ✅ | 搜索语言覆盖由选定的搜索后端评估，不由 CLI tokenizer 决定 |
+| EPUB，且满足服务端解析/资源限制 | ✅ | 可选 | 解压和文本提取开销需按真实文件压测 |
+| EPUB, 特殊语言/超大/大量图片 | — | ✅ | CLI 负责解析/预处理；在线搜索分析由所选后端负责 |
 | 任何 MOBI | — | ✅ | 服务端不做格式转换 |
 
 ### CLI 全部能力
@@ -51,7 +52,7 @@ CLI 处理服务端**做不了或做不好**的场景。服务端只处理能力
 | OCR 扫描件 | Tesseract OCR，支持多语言包 |
 | EPUB 解析 | 解压 + 提取 XHTML + 目录 + 封面 |
 | MOBI 解析 | 格式转换为 EPUB 后再处理 |
-| 任意语言分词 | 自动检测 → jieba-rs / 空格切分 / Unicode 单词边界，全语言覆盖 |
+| 正文提取 | PDF/EPUB 等解析并保留原文与定位；语言覆盖按提取质量验证 |
 | 重型 PDF | >200MB 大文件，特殊语言 PDF |
 | 含大量图片的 EPUB | 渲染章节截图 → 打包书页 |
 | 拆页渲染 | PDF → WebP 预览图 + 单页 PDF<br>单页 PDF 可选：PDF.js/Flutter 均可从 original.pdf 按需读取。保留此能力仅用于第三方兼容 |
@@ -61,9 +62,9 @@ CLI 处理服务端**做不了或做不好**的场景。服务端只处理能力
 
 ---
 
-## 二-B、历史方案：服务端 Jieba 加载策略（非当前架构决策）
+## 二-B、历史方案：服务端 Jieba 加载策略（已废弃，仅作决策记录）
 
-> **状态校正（2026-11-16）**：本节及“resident daemon”续节是旧的应用层 Jieba 方案，不能与 `05-分词搜索方案.md` 的在线搜索后端方案同时视为当前实现。当前拟由 PG tokenizer/扩展或第三方搜索引擎处理在线分词；Rust 默认只做 adapter/索引同步。仅当未来 ADR 明确选择应用层 tokenizer，并需要生成离线规范化导出文本时，才重新评估本节流程。
+> **状态校正（2026-11-18）**：本节及“resident daemon”续节是废弃的应用层 Jieba 历史方案，不属于当前实现，也不是待默认恢复的路线。在线搜索分词交由选定的 PostgreSQL 搜索能力或第三方搜索引擎处理；Rust 服务与 CLI 只处理原文、索引任务接口和协议适配。若未来确需离线规范化导出文本，另行决策，不得据此重新引入在线分词。
 
 > **前提澄清**：服务端**永远不唤起 CLI 作为子进程**。服务端只做两件事：
 > 1. in-process 处理（`pdf-extract` + `jieba-rs`，都编译在 `book-server` 二进制里）
@@ -103,7 +104,7 @@ CLI 处理服务端**做不了或做不好**的场景。服务端只处理能力
 
 ---
 
-## 二-B-续：resident daemon 实现细节（展开）
+## 二-B-续：resident daemon 实现细节（已废弃历史方案）
 
 ### 💾 长驻模式（Daemon）：避免重复冷启动
 
@@ -118,14 +119,14 @@ CLI 处理服务端**做不了或做不好**的场景。服务端只处理能力
 
 | 维度 | **spawn 模式**（默认） | **resident 模式** |
 |------|:---:|:---:|
-| 空闲时内存 | **0MB**（进程已退出） | ~30-50MB（仅 jieba-rs 词典） |
+| 空闲时内存 | **0MB**（进程已退出） | 旧方案估算 ~30-50MB（Jieba daemon 已废弃） |
 | 每本书延迟 | 1-3 秒（冷启动加载词典） | <50ms（词典已热） |
 | CPU 占用 | 每本书重建词典 | ✅ 一次加载，重复使用 |
 | 适合场景 | 偶尔导入，512MB 小 VPS | 经常导入，内存充裕 |
 | 磁盘占用 | 无 | Unix socket 文件（几百字节） |
-| 内存独立性 | ✅ 不占用外部服务内存 | ✅ 仅 jieba-rs 词典约 15MB 常驻 Rust 应用内存 |
+| 内存独立性 | CLI 资源占用在运行 CLI 的用户设备；服务端/外部服务资源按各自实际部署拓扑核算。此表描述的 Jieba daemon 为废弃方案 |
 
-> **512MB 兼容性**：daemon 空闲时仅 ~30-50MB，加上 Axum 基线 ~60MB = ~110MB。512MB 内超安全。PG/Redis 在独立服务器上，不计入。
+> **资源说明（历史估算）**：本 daemon/Jieba 方案已废弃；相关 RSS 数字不作为当前容量依据。1 vCPU / 512MB 的容器/整机口径与 PG/Redis 是否共机，须以部署拓扑和压测结果确定。
 
 ### 环境变量控制
 
@@ -343,7 +344,7 @@ AI 极容易写出以下错误代码：
 正确做法：
   ✅ 每读完一个 tar::Entry 立即处理，内存中始终只有当前条目数据
   大文件（pages/*.pdf）→ 流式 PUT S3，不落盘
-    文本文件（pages-text/*.tsv）→ read_to_string(几KB) → 保存/交给索引流水线，用完即弃
+        文本文件（pages-text/*.tsv）→ read_to_string(几KB) → 保存原文/页定位；索引由选定后端异步建立
 ```
 
 ### 文件结构
@@ -526,7 +527,8 @@ async fn import_bookpkg(
 > **关键**：内存中始终只有当前 `tar::Entry` 的数据（文本几 KB、PDF 页 ~300KB 流式转发）。不会把整个压缩包展开到磁盘。
 > **写入顺序**：content/*.tsv 先写 → pages/images/thumbs 次之 → manifest.json 最后。manifest 存在 = 全部数据就绪，PG 崩溃时可以放心从 S3 恢复。
 
-### 语言处理总览
+### 历史语言处理草案（非当前 CLI 职责）
+> 以下为早期语言切分/分词构想；现行 CLI 不生成在线搜索 tokens。语言搜索质量由部署所选的 PostgreSQL 搜索能力或第三方引擎验证。
 
 CLI 的目标是**处理任何语言**。策略自动检测，用户无需手动指定：
 
@@ -558,7 +560,7 @@ CLI 的目标是**处理任何语言**。策略自动检测，用户无需手动
 
 ## 四、配置
 
-### 配置文件 `~/.config/book-import/config.toml`
+### 配置文件 `~/.config/book-import/config.toml`（当前配置不含在线搜索分词器）
 
 ```toml
 [server]
@@ -589,14 +591,6 @@ image_quality = 75
 generate_pdf = true
 # 缩略图宽度（等比缩放）
 thumb_width = 200
-
-[segmentation]
-# 中文分词引擎: "jieba"
-engine = "jieba"
-# 自定义词典路径
-user_dict = "~/.config/book-import/dict.txt"
-# 语言处理：默认自动检测，以下为手动覆盖（一般不需要改）
-# override_lang = "zh"  # 强制按中文分词
 
 [processing]
 # 并发页数（OCR/渲染时并行处理）
@@ -675,8 +669,8 @@ book-import --image-dpi 300 --image-format png --compression 1 ./珍藏.pdf
 # 批量导入并上传
 book-import --upload --batch ./books/
 
-# 只提取文字+分词，不生成图片（纯搜索用）
-book-import --no-images --no-pdf ./论文集合.pdf
+# 仅提取文字，不生成预览图片（原文交由服务端搜索后端处理）
+book-import process book.pdf --text-only
 ```
 
 ---

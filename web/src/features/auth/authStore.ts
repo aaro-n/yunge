@@ -24,3 +24,11 @@ export const useAuthStore = create<AuthState>()(
     { name: 'yunge-auth' },
   ),
 )
+
+// API 层遇到 401 时广播该事件，这里统一清理登录态；
+// AuthGuard 会随之把用户送回 /login。
+if (typeof window !== 'undefined') {
+  window.addEventListener('yunge:unauthorized', () => {
+    useAuthStore.getState().logout()
+  })
+}

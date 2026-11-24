@@ -1,8 +1,14 @@
 # 云阁 Yunge
 
 > 📚 个人云端书库服务器 — Rust/Axum + React SPA
+>
+> 希望让阅读中的重点、疑问和感悟能够留下来、同步起来，并在需要时重新找回。
 
 ---
+
+## 项目初心
+
+云阁源于一个朴素的愿望：重新拾起小时候学过、却难以长期坚持的阅读笔记习惯。希望书和笔记能轻便地跟随读者，在不同设备间延续，并能整理、导出和打印。现阶段项目从书库服务和软件阅读体验起步；一台可随身携带、能用笔书写的电子纸书是长期愿景，不是当前已交付的功能。完整的项目故事与愿景见[项目概述](blueprints/01-项目概述.md#项目初心与产品愿景)。
 
 ## ⚠️ 国内用户：首次构建前必读
 
@@ -49,7 +55,7 @@ cargo run
 
 | 层 | 技术 |
 |----|------|
-| 后端 | Rust 1.80+ / Axum 0.7 / SQLx 0.9 / SQLite |
+| 后端 | Rust 1.80+ / Axum 0.7 / SQLx 0.9 / PostgreSQL 16（主库，见 `blueprints/55-全局架构收敛决议.md`） |
 | 前端 | React 19 / TypeScript 5.7 / Vite 6 / Tailwind CSS 3 |
 | 认证 | JWT HS256 + bcrypt cost=12 |
 | 质量 | color-eyre / tracing-error / clippy (deny unwrap) |
@@ -114,14 +120,14 @@ cd web && npm run dev
 │   ├── main.rs         # 入口
 │   ├── config/         # 配置加载
 │   ├── domain/         # 领域实体
-│   ├── repository/     # 数据访问 (trait + SQLite)
+│   ├── repository/     # 数据访问 (trait + PostgreSQL)
 │   ├── service/        # 业务编排
 │   ├── handler/        # HTTP 处理
 │   ├── middleware/      # JWT 认证中间件
 │   ├── db/migrations/  # SQL 迁移
 │   └── util/           # 工具（JWT/错误）
 ├── web/                # React 前端
-├── blueprints/         # 53 份编号设计蓝图（另含历史上下文/汇总文件）
+├── blueprints/         # 设计蓝图；架构决议以 55-全局架构收敛决议.md 为准
 ├── reference/          # 参考代码
 ├── .cargo/config.toml  # ★ 镜像加速
 ├── .env.example        # 配置模板

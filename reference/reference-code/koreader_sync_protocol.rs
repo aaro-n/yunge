@@ -13,7 +13,7 @@ use axum::{
     extract::{Path, State},
     http::{header, StatusCode},
     response::IntoResponse,
-    Json,
+    Extension, Json,
 };
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -34,20 +34,27 @@ pub const BOOK_SERVER_V1_MIME: &str = "application/vnd.book-server.v1+json";
 
 /// KOReader 同步进度请求
 /// 来源: https://github.com/koreader/koreader-sync-server `syncs_controller.lua`
+///
+/// 🔴 **字段类型必须与真机一致**：
+///   * `progress` 是**字符串**（EPUB 为 XPointer，如 `/body/DocFragment[3].0`；
+///     PDF 为页码字符串 `"12"`），**不是** f64；
+///   * `percentage` 才是 f64（0.0 ~ 1.0，注意不是 0~100）；
+///   * `timestamp` 是 **Unix 秒级整数**，不是 ISO 8601 字符串。
+/// 类型写错会让 KOReader 客户端解析失败 / 永远判定“服务器数据过旧”。
 #[derive(Debug, Serialize, Deserialize)]
 pub struct KoreaderProgressRequest {
-    /// 文档 MD5 哈希（前1024字节），不暴露文件名
+    /// 文档 partial MD5（阶梯采样 11×1KB，见 29 §1.4），不暴露文件名
     pub document_hash: String,
-    /// 阅读进度 0.0 ~ 1.0
-    pub progress: f64,
-    /// 阅读百分比 0.0 ~ 100.0
+    /// 阅读进度：XPointer 字符串或页码字符串
+    pub progress: String,
+    /// 阅读百分比 0.0 ~ 1.0
     pub percentage: Option<f64>,
     /// 设备标识
     pub device: Option<String>,
     /// 设备唯一 ID
     pub device_id: Option<String>,
-    /// 客户端时间戳（用于 LWW 冲突解决）
-    pub timestamp: Option<DateTime<Utc>>,
+    /// 客户端时间戳（Unix 秒，用于 LWW 冲突解决）
+    pub timestamp: Option<i64>,
 }
 
 /// KOReader 同步进度响应
@@ -55,11 +62,12 @@ pub struct KoreaderProgressRequest {
 pub struct KoreaderProgressResponse {
     pub username: String,
     pub document_hash: String,
-    pub progress: f64,
+    pub progress: String,
     pub percentage: f64,
     pub device: Option<String>,
     pub device_id: Option<String>,
-    pub timestamp: DateTime<Utc>,
+    /// Unix 秒级时间戳
+    pub timestamp: i64,
 }
 
 // ============================================================
@@ -75,12 +83,13 @@ pub struct KoreaderProgressResponse {
 pub struct ReadProgress {
     pub user_id: i64,
     pub document_hash: String,
-    pub progress: f64,
+    /// XPointer 或页码字符串
+    pub progress: String,
     pub percentage: f64,
     pub device_id: String,
     pub device_name: Option<String>,
-    /// 设备侧的最后修改时间
-    pub last_modified_on_device: DateTime<Utc>,
+    /// 设备侧的最后修改时间（Unix 秒）
+    pub last_modified_on_device: i64,
     /// 服务端记录的最后更新时间
     pub updated_at: DateTime<Utc>,
 }
@@ -88,7 +97,8 @@ pub struct ReadProgress {
 impl ReadProgress {
     /// LWW 冲突解决：比较时间戳，只有更新的才接受
     pub fn should_overwrite(&self, incoming: &KoreaderProgressRequest) -> bool {
-        incoming.timestamp
+        incoming
+            .timestamp
             .map(|ts| ts > self.last_modified_on_device)
             .unwrap_or(true) // 无时间戳默认接受
     }
@@ -97,19 +107,27 @@ impl ReadProgress {
 // ============================================================
 // 4. KOReader Sync Endpoint 实现
 // ============================================================
+// 🔴 路由 SSOT：官方 koreader-sync-server 暴露
+//   PUT /syncs/progress
+//   GET /syncs/progress/:document
+// 云阁把整棵子树挂在 `/koreader` 前缀下（见 55-全局架构收敛决议 D-14）：
+//   PUT /koreader/syncs/progress
+//   GET /koreader/syncs/progress/:document_hash
+// 注意：不是 `/koreader/v1/syncs/progress`（多一段 v1 会让 KOReader 404），
+// 也不是 `/koreader-sync/*`。KOReader 客户端只配置「服务器地址」，路径由它自己拼。
 
-/// PUT /kosync/syncs/progress
+/// PUT /koreader/syncs/progress
 /// KOReader 兼容的进度同步端点
 /// 来源: https://github.com/koreader/koreader-sync-server `syncs_controller.lua`
 pub async fn kosync_put_progress(
-    State(state): State<AppState>,
-    Path(username): Path<String>,
+    State(_state): State<AppState>,
+    // 用户名由 Basic Auth 中间件注入，不放在路径里（官方协议即如此）
+    Extension(username): Extension<Username>,
     Json(req): Json<KoreaderProgressRequest>,
 ) -> impl IntoResponse {
-    // 1. 计算 Redis Key（与 KOReader 协议兼容）
-    let redis_key = format!(
+    let _redis_key = format!(
         "user:{}:document:{}:progress",
-        username, req.document_hash
+        username.0, req.document_hash
     );
 
     // 2. 检查冲突（LWW）
@@ -122,13 +140,13 @@ pub async fn kosync_put_progress(
 
     // 3. 存储进度
     let response = KoreaderProgressResponse {
-        username,
+        username: username.0,
         document_hash: req.document_hash.clone(),
-        progress: req.progress,
-        percentage: req.percentage.unwrap_or(req.progress * 100.0),
+        progress: req.progress.clone(),
+        percentage: req.percentage.unwrap_or_default(),
         device: req.device,
         device_id: req.device_id,
-        timestamp: Utc::now(),
+        timestamp: Utc::now().timestamp(),
     };
 
     (
@@ -139,25 +157,27 @@ pub async fn kosync_put_progress(
         .into_response()
 }
 
-/// GET /kosync/syncs/progress/{document_hash}
+/// GET /koreader/syncs/progress/:document_hash
 /// KOReader 兼容的进度获取端点
 pub async fn kosync_get_progress(
-    State(state): State<AppState>,
-    Path((username, document_hash)): Path<(String, String)>,
+    State(_state): State<AppState>,
+    Extension(username): Extension<Username>,
+    Path(document_hash): Path<String>,
 ) -> impl IntoResponse {
-    let redis_key = format!(
+    let _redis_key = format!(
         "user:{}:document:{}:progress",
-        username, document_hash
+        username.0, document_hash
     );
-    // let progress = state.redis.get::<ReadProgress>(&redis_key).await?;
+    // 官方行为：进度不存在时返回 200 + 空 JSON `{}`，绝不返回 404，
+    // 否则 KOReader 会提示同步失败并阻断阅读。
     let response = KoreaderProgressResponse {
-        username,
-        document_hash: document_hash.clone(),
-        progress: 0.5, // placeholder
-        percentage: 50.0,
+        username: username.0,
+        document_hash,
+        progress: String::new(), // placeholder
+        percentage: 0.0,
         device: None,
         device_id: None,
-        timestamp: Utc::now(),
+        timestamp: Utc::now().timestamp(),
     };
     (
         StatusCode::OK,
@@ -192,3 +212,7 @@ pub async fn get_user_settings_v1(
 // Placeholder
 #[derive(Clone)]
 pub struct AppState;
+
+/// Basic Auth 中间件注入的用户名（newtype，避免误用裸 String）
+#[derive(Debug, Clone)]
+pub struct Username(pub String);

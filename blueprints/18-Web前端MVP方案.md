@@ -67,7 +67,7 @@ React 19 + TypeScript 5.7
 │     `src/index.ts` — `fetchEventSource(url, { headers, signal, onmessage })`
 ├── 拖拽上传: react-dropzone（零样式，仅 hooks）
 ├── 表单: react-hook-form + zod
-└── 搜索：提交原始查询；后端负责规范化和索引查询。客户端 Jieba WASM 不作为 MVP 依赖或容量预算前提；输入辅助如需采用，另行评估
+└── 搜索：当前仅元数据搜索；未来正文搜索提交原始查询，由选定的服务端 backend 处理。客户端不承担在线分词；正文搜索尚未实现
 ```
 
 ### 2.3 为什么是这些？
@@ -1113,7 +1113,7 @@ tower-http = { version = "0.6", features = ["fs"] }
 | 文档 | 相关内容 | 本文档补充 |
 |------|---------|-----------|
 | `03-技术架构.md` | React Web 客户端层 | 完整技术栈 + 项目结构 |
-| `05-分词搜索方案.md` | 服务端规范化、客户端发原始查询 | 正文搜索尚未实现；不要求 SearchBar 分词 |
+| `05-分词搜索方案.md` | 客户端提交原始查询；正文 backend/analyzer 待 PoC | 正文搜索尚未实现；不要求 SearchBar 分词 |
 | `07-API接口定义.md` | 所有 API 端点 | fetch 封装 + useApi hook |
 | `15-认证与安全.md` | Session + CSRF | authStore + CSRF token 读取 |
 | `16-S3存储方案.md` | 签名 URL + /files 代理 | ReaderPage 两层渲染 + 302 处理 |

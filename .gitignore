@@ -13,4 +13,12 @@ target/
 web/node_modules/
 web/dist/
 
+# TypeScript 增量构建缓存
+*.tsbuildinfo
 
+# 上传的书籍实体文件
+data/
+
+# 第三方源码快照（各自为独立 git 仓库，体积大，按需本地 clone）
+reference/joplin/
+reference/seacher/

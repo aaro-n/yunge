@@ -1,7 +1,7 @@
 # Cargo.toml 完整配置 — 三项目依赖总清单
 
-> **定位**：将散落在 21/22/25/31/33/34/36/37/38 等文档中的依赖汇总为可执行的 Cargo.toml。AI 编程时直接复制即可开始编码。
-> **更新日期**：2026-07-14
+> **定位更新（2026-11-19）**：本文为历史依赖调研/拼装草案，**不是可直接复制的当前 Cargo.toml**。服务端 infra/CLI 子 crate 旧示例仍包含 Jieba 依赖，仅供历史对照，不应复制；服务端和 `book-import` 当前不承担在线分词。Tantivy 与 Flutter 离线全文索引亦未选定。最终依赖须随 `54-搜索架构ADR与PoC.md` §15 后端选型、adapter 实现及离线搜索决策更新。
+> **更新日期**：2026-11-19
 
 ---
 
@@ -160,8 +160,7 @@ epub = "1.0"
 scraper = "0.18"
 quick-xml = "0.36"
 
-# ===== 中文分词 =====
-jieba-rs = "0.7"
+# 历史方案：jieba-rs 已不属于当前服务端依赖；在线文本分析由未来选定的搜索后端负责。
 
 # ===== 图像处理（封面提取，可选 feature） =====
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
@@ -202,14 +201,8 @@ features = ["runtime-tokio", "tls-rustls", "postgres", "migrate", "chrono", "uui
 
 [features]
 default = []
-# 启用 Tantivy 搜索引擎（512MB VPS 建议关闭）
-search-tantivy = ["tantivy"]
-# 启用 Meilisearch 远程客户端
-search-meilisearch = []
-# 启用 Typesense 远程客户端
-search-typesense = []
-# 全功能编译（CI/release 用）
-full = ["search-tantivy"]
+# 搜索 feature 尚未选型；后端/adapter 通过 PoC 确认后再定义。
+# full = ["... 搜索 backend feature ..."]
 
 [dev-dependencies]
 # ===== HTTP 测试 =====
@@ -300,9 +293,7 @@ mobi = "0.4"                     # pure Rust MOBI 解析
 # ===== 图像处理（拆页渲染）=====
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "bmp", "tiff"] }
 
-# ===== 分词（全语言）=====
-jieba-rs = "0.7"
-unicode-segmentation = "1"       # Unicode 单词边界（泰语/阿拉伯语等）
+# CLI 当前提取并打包原文，不生成在线搜索 tokens；本段历史分词依赖不作为默认依赖。
 
 # ===== 压缩（.bookpkg）=====
 tar = "0.4"
@@ -339,7 +330,7 @@ tempfile = "3"
 
 ## 三、book-reader（Flutter FFI 共享库）
 
-> **定位**：Flutter 客户端调用的 Rust 共享库，负责本地离线搜索、标注解析、进度计算。
+> **定位**：历史候选共享库草案；Flutter 客户端尚未实现，MVP 不承诺离线正文搜索。未来若需要本地 Rust 功能，再单独定义 crate 职责和依赖。
 > **构建方式**：`flutter_rust_bridge_codegen` 生成 FFI 胶水代码。
 
 ```toml
@@ -356,6 +347,8 @@ crate-type = ["cdylib", "staticlib"]
 # ===== FFI 桥接 =====
 flutter_rust_bridge = "2"
 
+# 注意：本 crate 仅为早期客户端共享库构想；Flutter 客户端及其本地搜索实现尚未开发。
+
 # ===== 序列化 =====
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -366,12 +359,7 @@ chrono = { version = "0.4", features = ["serde"] }
 # ===== 日志（移动端用 log crate）=====
 log = "0.4"
 
-# ===== 本地搜索（Tantivy 轻量版）=====
-tantivy = { version = "0.23", default-features = false, features = ["mmap"] }
-
-# ===== 分词 =====
-jieba-rs = "0.7"
-unicode-segmentation = "1"
+# 离线正文搜索 backend/tokenizer 尚未选型；不将 Tantivy/Jieba 列作默认依赖。
 
 # ===== 错误处理 =====
 thiserror = "1"
@@ -407,11 +395,11 @@ flutter_rust_bridge_codegen = "2"
 
 | 场景 | 启动命令 |
 |------|---------|
-| 本地开发（默认，无 Tantivy） | `cargo run` |
-| 启用 Tantivy 搜索 | `cargo run --features search-tantivy` |
+| 本地开发（当前代码） | `cargo run` |
+| 启用正文搜索 | backend 及 adapter 通过 PoC 选定并实现后再定义 |
 | CI 全量测试 | `cargo test --all-features` |
 | 生产构建（最小体积） | `cargo build --release` |
-| CLI 全功能（含 OCR） | `cargo build --release --features full` |
+| CLI OCR 选项（如实现） | `cargo build --release --features ocr` |
 
 ---
 
@@ -423,10 +411,10 @@ flutter_rust_bridge_codegen = "2"
 | 数据库 | `sqlx` | 04, 06, 23 |
 | PDF 文字提取 | `pdf-extract` | 21, 22 |
 | EPUB 解析 | `epub` + `scraper` | 34 |
-| 中文分词 | `jieba-rs` | 05 |
+| 在线搜索分词/分析 | 选定的 PostgreSQL 搜索能力或第三方引擎（待 PoC） | 05、54 §15 |
 | S3 存储 | `aws-sdk-s3` | 16 |
 | Redis | `redis` | 17 |
-| 搜索 | `tantivy` (可选) | 05 |
+| 搜索 | backend adapter（待选型） | 05、54 §15 |
 | 验证 | `validator` | 25 |
 | 事件总线 | `tokio::sync::broadcast` | 37 |
 | CLI | `clap` | 33 |

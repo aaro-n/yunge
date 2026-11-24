@@ -11,6 +11,8 @@ pub struct AppConfig {
     pub jwt_secret: String,
     /// bcrypt 哈希成本（默认 12，测试可用 4）
     pub bcrypt_cost: u32,
+    /// 书籍实体文件根目录（默认 data/books）
+    pub data_dir: String,
 }
 
 /// 服务器相关配置
@@ -41,6 +43,8 @@ impl AppConfig {
             .and_then(|c| c.parse::<u32>().ok())
             .unwrap_or(12);
 
+        let data_dir = std::env::var("YUNGE_DATA_DIR").unwrap_or_else(|_| "data/books".into());
+
         if jwt_secret == "yunge-dev-secret-change-me-in-production" {
             tracing::warn!("⚠️  使用默认 JWT 密钥，生产环境请设置 YUNGE_JWT_SECRET 环境变量");
         }
@@ -50,6 +54,7 @@ impl AppConfig {
             database_url,
             jwt_secret,
             bcrypt_cost,
+            data_dir,
         }
     }
 }

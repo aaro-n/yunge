@@ -20,25 +20,37 @@ export function HomePage() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Card>
-          <CardContent className="flex items-center gap-4 pt-6">
-            <Library className="h-8 w-8 text-primary" />
-            <div>
-              <h3 className="font-medium">书架</h3>
-              <p className="text-sm text-muted-foreground">浏览和管理你的所有书籍</p>
-            </div>
-          </CardContent>
-        </Card>
+        <button
+          type="button"
+          onClick={() => { void navigate('/library') }}
+          className="text-left"
+        >
+          <Card className="h-full transition-colors hover:border-primary/50">
+            <CardContent className="flex items-center gap-4 pt-6">
+              <Library className="h-8 w-8 text-primary" />
+              <div>
+                <h3 className="font-medium">书架</h3>
+                <p className="text-sm text-muted-foreground">浏览和管理你的所有书籍</p>
+              </div>
+            </CardContent>
+          </Card>
+        </button>
 
-        <Card>
-          <CardContent className="flex items-center gap-4 pt-6">
-            <Search className="h-8 w-8 text-primary" />
-            <div>
-              <h3 className="font-medium">搜索</h3>
-              <p className="text-sm text-muted-foreground">全文搜索你的书库</p>
-            </div>
-          </CardContent>
-        </Card>
+        <button
+          type="button"
+          onClick={() => { void navigate('/search') }}
+          className="text-left"
+        >
+          <Card className="h-full transition-colors hover:border-primary/50">
+            <CardContent className="flex items-center gap-4 pt-6">
+              <Search className="h-8 w-8 text-primary" />
+              <div>
+                <h3 className="font-medium">搜索</h3>
+                <p className="text-sm text-muted-foreground">按书名或作者快速查找</p>
+              </div>
+            </CardContent>
+          </Card>
+        </button>
       </div>
 
       {!token && (
