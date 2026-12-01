@@ -1,0 +1,131 @@
+{
+  "cold": {
+    "concurrency": 10,
+    "seconds": 12,
+    "requests": 1558,
+    "p50_ms": 90.39,
+    "p95_ms": 188.51,
+    "max_ms": 2421.05,
+    "tps": 129.479283,
+    "latency_avg_ms": 77.232,
+    "ssl": null
+  },
+  "warm": [
+    {
+      "concurrency": 1,
+      "seconds": 20,
+      "requests": 7887,
+      "p50_ms": 1.73,
+      "p95_ms": 4.67,
+      "max_ms": 102.5,
+      "tps": 394.369423,
+      "latency_avg_ms": 2.536,
+      "ssl": null
+    },
+    {
+      "concurrency": 5,
+      "seconds": 20,
+      "requests": 3031,
+      "p50_ms": 7.11,
+      "p95_ms": 92.92,
+      "max_ms": 831.87,
+      "tps": 151.371903,
+      "latency_avg_ms": 33.031,
+      "ssl": null
+    },
+    {
+      "concurrency": 10,
+      "seconds": 20,
+      "requests": 2844,
+      "p50_ms": 89.94,
+      "p95_ms": 184.19,
+      "max_ms": 2601.69,
+      "tps": 141.469311,
+      "latency_avg_ms": 70.687,
+      "ssl": null
+    }
+  ],
+  "trunc": {
+    "query": "的",
+    "truth": 1039,
+    "total": 1039,
+    "limit": 10000,
+    "returned": 1039,
+    "truncated": false,
+    "false_pos_in_returned": 0,
+    "full_ms": 2.359,
+    "limit_ms": 2.328
+  },
+  "scope": {
+    "collection_books": 10,
+    "truth": 137,
+    "got": 137,
+    "missed": 0,
+    "false_pos": 0,
+    "exact": true,
+    "ms": 2.703
+  },
+  "acl": {
+    "split_doc": 32,
+    "unfiltered_hits": 1039,
+    "unfiltered_docs": 64,
+    "unfiltered_cross_user_docs": 32,
+    "user_a_docs": 32,
+    "user_b_docs": 32,
+    "user_a_hits": 462,
+    "user_a_docs_hit": 32,
+    "user_a_cross_user_docs": 0,
+    "filtered_ms": 3.94
+  },
+  "inc": {
+    "loaded_chunks": 200,
+    "baseline_hits": 5,
+    "after_delete_hits": 4,
+    "after_upsert_hits": 5,
+    "unique_hits": 1,
+    "after_final_delete_hits": 4,
+    "unique_after_delete_hits": 0,
+    "reindex_seconds": 1.0,
+    "after_reindex_exact": true,
+    "after_reindex_got": 400,
+    "after_reindex_truth": 400,
+    "after_rollback_exact": true,
+    "after_rollback_got": 400
+  },
+  "tls": {
+    "ssl": "on",
+    "auth_ok": true,
+    "auth_bad_rejected": true,
+    "plain": {
+      "concurrency": 1,
+      "seconds": 10,
+      "requests": 3599,
+      "p50_ms": 2.02,
+      "p95_ms": 5.3,
+      "max_ms": 93.57,
+      "tps": 360.289617,
+      "latency_avg_ms": 2.776,
+      "ssl": "disable"
+    },
+    "tls": {
+      "concurrency": 1,
+      "seconds": 10,
+      "requests": 3602,
+      "p50_ms": 1.9,
+      "p95_ms": 4.95,
+      "max_ms": 99.55,
+      "tps": 360.684905,
+      "latency_avg_ms": 2.773,
+      "ssl": "require"
+    },
+    "overhead_p95_ms": -0.35,
+    "mem": {
+      "raw": "peak=54611968\n\ncurrent=26640384\n\nevents\nlow 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0",
+      "peak": 54611968,
+      "current": 26640384,
+      "oom": 0,
+      "oom_kill": 0,
+      "docker_stats": "22.97MiB / 512MiB"
+    }
+  }
+}

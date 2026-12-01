@@ -13,6 +13,8 @@ mod domain;
 mod handler;
 mod middleware;
 mod repository;
+#[allow(dead_code)] // 阶段 1：归一化已实现并测试，尚未接入运行时（阶段 2 接入后删除）
+mod search;
 mod service;
 mod util;
 
@@ -49,11 +51,7 @@ pub struct AppState {
 }
 
 /// 组装 AppState（生产与集成测试共用，避免路由/依赖漂移）
-pub fn build_state(
-    config: AppConfig,
-    pool: SqlitePool,
-    bcrypt_cost: u32,
-) -> AppState {
+pub fn build_state(config: AppConfig, pool: SqlitePool, bcrypt_cost: u32) -> AppState {
     let user_repo: Arc<dyn UserRepo> = Arc::new(SqliteUserRepo::new(pool.clone()));
     let book_repo: Arc<dyn BookRepo> = Arc::new(SqliteBookRepo::new(pool.clone()));
 
@@ -81,27 +79,23 @@ pub fn build_api_router(state: AppState) -> Router {
     let protected_routes = Router::new()
         .route(
             "/api/v1/documents",
-            get(handler::book_handler::list_books).post(handler::book_handler::create_book),
+            get(handler::book::list_books).post(handler::book::create_book),
         )
-        .route(
-            "/api/v1/documents/search",
-            get(handler::book_handler::search_books),
-        )
+        .route("/api/v1/documents/search", get(handler::book::search_books))
         .route(
             "/api/v1/documents/upload",
             // 仅上传路由放开较大的 body 上限
-            post(handler::book_handler::upload_book)
-                .layer(handler::book_handler::upload_body_limit()),
+            post(handler::book::upload_book).layer(handler::book::upload_body_limit()),
         )
         .route(
             "/api/v1/documents/:id",
-            get(handler::book_handler::get_book)
-                .put(handler::book_handler::update_book)
-                .delete(handler::book_handler::delete_book),
+            get(handler::book::get_book)
+                .put(handler::book::update_book)
+                .delete(handler::book::delete_book),
         )
         .route(
             "/api/v1/documents/:id/file",
-            get(handler::book_handler::download_book),
+            get(handler::book::download_book),
         )
         .route_layer(axum_middleware::from_fn_with_state(
             state.clone(),

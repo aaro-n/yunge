@@ -4,7 +4,7 @@
 //! Claims 中同时携带 `uid`（主键）与 `sub`（用户名）：
 //! 数据隔离必须依赖不可变的 `uid`，而不是可被重命名的用户名。
 //!
-//! 参考: blueprints/15-认证与安全.md, reference/reference-code/jwt_error_kind_match.rs
+//! 参考: blueprints/50-认证与安全/15-认证与安全.md, reference/reference-code/jwt_error_kind_match.rs
 
 use jsonwebtoken::errors::ErrorKind as JwtErrorKind;
 use jsonwebtoken::{decode, encode, DecodingKey, EncodingKey, Header, Validation};

@@ -1,0 +1,22 @@
+{
+  "mode": "pgroonga",
+  "scale": "s2",
+  "image": "groonga/pgroonga:latest-alpine-16",
+  "docs": 500,
+  "chunks": 100000,
+  "load_seconds": 19.43,
+  "index_seconds": 34.56,
+  "index_size": "522.9 MB",
+  "table_size": "312 MB",
+  "db_size": "881 MB",
+  "data_dir_size": "1287.5 MB",
+  "mem": {
+    "raw": "peak=536870912\n\ncurrent=474157056\n\nevents\nlow 0\nhigh 0\nmax 7570\noom 0\noom_kill 0\noom_group_kill 0",
+    "peak": 536870912,
+    "current": 474157056,
+    "oom": 0,
+    "oom_kill": 0,
+    "docker_stats": "258.7MiB / 512MiB"
+  },
+  "limit": true
+}

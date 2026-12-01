@@ -11,15 +11,57 @@
 ## [Unreleased]
 
 ### Changed (architecture)
-- **数据库主库定为 PostgreSQL 16**（`blueprints/55-全局架构收敛决议.md` D-02/D-03）：
+- **搜索档 1 降为回退**：CJK 以 1–2 字查询为主，`pg_trgm`（3-gram）无法为短查询用索引；
+  取消独立节点时用 `pg_bigm` 2-gram 作正文兼底，`pg_trgm` 仅用于元数据/拉丁/无扩展场景（`55` §8.2）
+- **SeekStorm 默认排除**：分词器为索引级（`index.rs:1315`）且仅提供词项级 n-gram，
+  无法兑现字符级子串语义；仅在“写入侧逐字切分 + Phrase 查询”的降级模式下勉强可用，
+  但需额外一台机器 + outbox 同步，性价比不成立（`60` §8.1）
+- **单文件代码规模改为双阈值**（D-24 修订，细则见 `59-工程标准` §3）：业务源码 **>400 行告警、
+  >800 行编译失败**（测试 600/1200，前端同源码）。告警以 `cargo:warning` 输出，硬上限由
+  `build.rs` `exit(1)`；数字唯一来源 `scripts/file-size.policy`。
+  理由：400 沿用 SwiftLint 默认告警线；800 ≈ 9–11k tokens 仍可一次读全；原「>400 一律失败」会诱发过度拆分。
+- **行数告警/错误内联规范路径**：`build.rs` 与 `check-file-size.sh` 的输出直接带上
+  `blueprints/00-总览/59-工程标准.md §3` 与 `scripts/file-size.policy`，读日志的 AI 无需猜规则在哪；
+  并在 `59` §3.4 补上该日志约定与「增量构建可能不重放告警」的说明。
+- **`src/handler/book_handler.rs`（524 行）拆分**为 `handler/book/{mod,dto,crud,upload,file}.rs`，
+  路由引用同步改为 `handler::book::*`（无行为变更）
+- **运行环境与资源预算落定**（`blueprints/10-架构/55-全局架构收敛决议.md` D-23 / §9）：应用节点
+  **1 vCPU / 512 MB 独占**，主库 PG 16 在独立 VPS；节点禁止编译、禁止 Docker daemon、不跑
+  PG/Redis/搜索。硬预算：上传 50 MiB、解析并发 1、bcrypt cost 10、PG 池 5、`MemoryMax=400M`
+  + 1 GB swap。同步改写 `01`/`03`/`08` 中「512MB 待校准」的表述，`README`/`PROGRESS` 增补部署约束。
+- **数据库主库定为 PostgreSQL 16**（`blueprints/10-架构/55-全局架构收敛决议.md` D-02/D-03）：
   开发/测试/生产统一 PG 方言，不维护 SQLite 并行实现。
   ⚠️ 当前代码仍为 SQLite 过渡态，迁移清单见 55-ADR §7（已列为本项目 P0）。
 - 同步更新的口径：`03-技术架构.md`、`04-数据库设计.md`、`19-测试策略.md`、`50`、`README.md`、`PROGRESS.md`、`.env.example`
 
 ### Added
+- **搜索阶段 1：归一化落地**（`60` §5 / Q-6 / Q-11）
+  - `src/search/normalizer.rs`：固定管道 NFC → 半角假名→全角（显式表）→ 全角 ASCII→半角 → 空白折叠
+    → Unicode 默认小写 → 再 NFC；`NORMALIZER_VERSION=nfc-v1`；`MAX_QUERY_CHARS=64`
+  - `NormalizedText` 提供「输出字符 → NFC 字符下标」映射，供后续 chunk/高亮使用（契约 §4.3）
+  - `src/tests/normalizer_test.rs`：**207 条 golden vectors**，含全角 ASCII 全区间、半角假名 56 项、
+    浊音合成（`ｶﾞ`→`ガ`）、空白折叠、大小写、防 NFKC（`①`≠`1`、`㍑`≠`リットル`、`ﬁ`≠`fi`）、幂等与偏移
+  - 依赖新增 `unicode-normalization 0.1`；`rust-version` 1.80 → **1.91**（Tantivy 0.27 前置）
+- **`blueprints/30-搜索/60-搜索语义与后端契约.md`（v2）**：搜索语义一次性拍板并落地为可测契约——
+  **承诺 A（全文本子串，拉丁同样子串）/ 索引 C（unigram+bigram）/ 排序 B（词项仅加权）**；
+  定义 `SearchBackend` 只做召回（可续召、禁固定 Top-K）、ACL 一律由 PG 复核、正文落
+  `document_chunks.content_nfc`、归一化全局 NFC + 受控日文假名折叠；附 Q-1–Q-12 验收断言。
+  v2 修正：拉丁子串统一、chunk `overlap_chars=63`、删除墓碑与版本门控、
+  `content_version`/`acl_version` 分离、outbox 不用 sequence 作水位线、scalar 偏移。
+  解除 `54` D83 的搜索阻塞（`55` 新增 **D-25/D-26**）。
+- **搜索部署定为独立节点 + 自建 Tantivy**（`55` D-26）：搜索独立于 App 与 PG，规格 1 vCPU / 512 MB；
+  App↔搜索强制 HTTPS + 证书校验；实现选 Tantivy（MIT），**锁定 0.27.x / MSRV 1.91**；
+  用内置 `NgramTokenizer(1,1)/(2,2)` + `Basic` 记录，不存原文/位置/词频，**索引内不含 ACL**；
+  Groonga（LGPL）为备选，Manticore（仅 unigram + GPL-3.0）降级。
+- **`60` v3 修订**：分页改为「枚举后全局排序」（禁提前停止）；多词按文档级 AND；
+  全角 ASCII 折半角（修正 Q-6 与 §5 的矛盾）；补 chunk 区间与坐标映射；
+  内存可行性改为实测验收表；补客户端认证（端口白名单 + 服务凭证/mTLS）。
+- **`blueprints/00-总览/59-工程标准.md`**：把 ISO/IEC 25010、SwiftLint `file_length`、Linux 内核风格、
+  Rust API Guidelines、Google Small CL、Clean Architecture、Flutter 官方架构收敛为项目自有规则
+  （分层与依赖方向、代码组织、文件规模、函数复杂度、API/数据、测试、变更粒度、执行矩阵）
 - **图书生命周期闭环**：`POST /api/v1/documents/upload`（multipart 流式落盘、魔数校验 PDF/EPUB、200 MiB 上限）+ `GET /api/v1/documents/:id/file`（单段 `Range` → `206`，供 PDF.js 直读/下载）
 - **多租户隔离**：`documents.user_id` 迁移（`004`）、仓储层全方法强制 `user_id`、他人资源统一 404
-- **架构收敛 ADR**：`blueprints/55-全局架构收敛决议.md`（20 条决策，唯一事实源）
+- **架构收敛 ADR**：`blueprints/10-架构/55-全局架构收敛决议.md`（20 条决策，唯一事实源）
 - 集成测试：上传/下载/Range、跨用户越权、`LIKE` 通配符转义等（测试总数 12 → 27）
 - 前端：真实文件上传、带鉴权 Blob 阅读与下载、401 自动登出
 

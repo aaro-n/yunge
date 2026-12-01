@@ -5,9 +5,9 @@
 //!
 //! 参考: clean-axum 的 Ports 模式
 
-use async_trait::async_trait;
 use crate::domain::Book;
 use crate::util::AppError;
+use async_trait::async_trait;
 
 #[async_trait]
 pub trait BookRepo: Send + Sync {
@@ -40,4 +40,3 @@ pub trait BookRepo: Send + Sync {
         limit: i64,
     ) -> Result<(Vec<Book>, i64), AppError>;
 }
-

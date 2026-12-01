@@ -1,0 +1,15 @@
+{
+  "mode": "tantivy",
+  "scale": "s1",
+  "image": "tantivy-poc 0.27 (per-book index)",
+  "docs": 64,
+  "chunks": 1472,
+  "load_seconds": 51.44,
+  "index_seconds": 51.44,
+  "index_size": "5.8 MB",
+  "table_size": "n/a",
+  "db_size": "n/a",
+  "data_dir_size": "5.8 MB",
+  "container_mem": "process hwm=31388 kB",
+  "limit": false
+}

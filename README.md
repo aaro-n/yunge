@@ -8,7 +8,7 @@
 
 ## 项目初心
 
-云阁源于一个朴素的愿望：重新拾起小时候学过、却难以长期坚持的阅读笔记习惯。希望书和笔记能轻便地跟随读者，在不同设备间延续，并能整理、导出和打印。现阶段项目从书库服务和软件阅读体验起步；一台可随身携带、能用笔书写的电子纸书是长期愿景，不是当前已交付的功能。完整的项目故事与愿景见[项目概述](blueprints/01-项目概述.md#项目初心与产品愿景)。
+云阁源于一个朴素的愿望：重新拾起小时候学过、却难以长期坚持的阅读笔记习惯。希望书和笔记能轻便地跟随读者，在不同设备间延续，并能整理、导出和打印。现阶段项目从书库服务和软件阅读体验起步；一台可随身携带、能用笔书写的电子纸书是长期愿景，不是当前已交付的功能。完整的项目故事与愿景见[项目概述](blueprints/00-总览/01-项目概述.md#项目初心与产品愿景)。
 
 ## ⚠️ 国内用户：首次构建前必读
 
@@ -51,13 +51,29 @@ cargo run
 # 默认账号: demo / demo1234
 ```
 
+> 以上为**本地开发**流程。生产节点（1 vCPU / 512 MB）**不得编译**，见下方「生产部署约束」。
+
+## ⚠️ 生产部署约束（1 vCPU / 512 MB 独占）
+
+应用节点资源受限且独占；主库在**独立 VPS** 上。权威定义见 [55-ADR §0.2 / D-23 / §9](blueprints/10-架构/55-全局架构收敛决议.md)。
+
+| 约束 | 说明 |
+|------|------|
+| **禁止在节点上编译** | `cargo build --release` 峰值 3–4 GB、`npm run build` 需 0.5–1 GB，必 OOM；二进制与 `web/dist` 由 CI 产出 |
+| **不用 Docker** | daemon 常驻 ~100 MB；用 systemd 直接运行二进制 |
+| **主库不在本机** | PostgreSQL 16 在独立 VPS，应用节点不跑 PG / Redis / 搜索引擎 |
+| **内存护栏** | `MemoryHigh=320M` / `MemoryMax=400M` + 1 GB swap（`vm.swappiness=10`） |
+| **上传与解析** | 单文件上限 50 MiB；文本解析并发 1；bcrypt cost=10 |
+
+部署单元与发布流程见 [08-部署和配置](blueprints/90-测试与运维/08-部署和配置.md) §生产运行环境。
+
 ## 技术栈
 
 | 层 | 技术 |
 |----|------|
-| 后端 | Rust 1.80+ / Axum 0.7 / SQLx 0.9 / PostgreSQL 16（主库，见 `blueprints/55-全局架构收敛决议.md`） |
-| 前端 | React 19 / TypeScript 5.7 / Vite 6 / Tailwind CSS 3 |
-| 认证 | JWT HS256 + bcrypt cost=12 |
+| 后端 | Rust 1.91+ / Axum 0.7 / SQLx 0.9 / PostgreSQL 16（主库；⚠️ 当前代码仍为 SQLite 过渡态，见 `blueprints/10-架构/55-全局架构收敛决议.md`） |
+| 前端 | React 19 / TypeScript 5.7 / Vite 8 / Tailwind CSS 4 |
+| 认证 | JWT HS256 + bcrypt cost=10（生产；代码默认 12，用 `YUNGE_BCRYPT_COST` 覆盖） |
 | 质量 | color-eyre / tracing-error / clippy (deny unwrap) |
 | 版本 | [SemVer 2.0](https://semver.org/lang/zh-CN/) (当前 [0.0.1](CHANGELOG.md) 活跃开发) |
 
@@ -104,9 +120,10 @@ rustup show                # 当前激活状态
 ## 开发
 
 ```bash
-cargo build          # 编译
-cargo test           # 12 个测试
+cargo build          # 编译（build.rs 检查单文件行数：超 400 告警、超 800 失败，D-24）
+cargo test           # 27 个测试
 cargo clippy         # 静态检查（0 warning）
+bash scripts/check-file-size.sh  # 免编译快检（与 build.rs 共用同一份阈值）
 cargo run            # 启动服务
 
 # 前端开发（HMR 热更新）

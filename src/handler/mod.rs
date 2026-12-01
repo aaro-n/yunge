@@ -5,6 +5,6 @@
 //! Phase 2: 书籍 CRUD
 
 pub mod auth_handler;
-pub mod book_handler;
+pub mod book;
 pub mod health_handler;
 pub mod page_handler;

@@ -1,0 +1,279 @@
+{
+  "mode": "user-library",
+  "scale": "s2",
+  "builds": [
+    {
+      "shard": "u0-lib0",
+      "build": {
+        "books": 100,
+        "chunks": 20000,
+        "cmd": "build-unified",
+        "index_bytes": 45286968,
+        "mem": {
+          "cg_anon": 46792704,
+          "cg_current": 99033088,
+          "cg_file": 49192960,
+          "cg_oom_kill": 0,
+          "cg_peak": 150859776,
+          "proc_hwm_kb": 106708,
+          "proc_rss_anon_kb": 45696,
+          "proc_rss_file_kb": 6416,
+          "proc_rss_kb": 52112
+        },
+        "seconds": 5.48
+      },
+      "index_bytes": 45286968
+    },
+    {
+      "shard": "u0-lib1",
+      "build": {
+        "books": 100,
+        "chunks": 20000,
+        "cmd": "build-unified",
+        "index_bytes": 45217799,
+        "mem": {
+          "cg_anon": 46809088,
+          "cg_current": 95158272,
+          "cg_file": 45268992,
+          "cg_oom_kill": 0,
+          "cg_peak": 146653184,
+          "proc_hwm_kb": 106420,
+          "proc_rss_anon_kb": 45712,
+          "proc_rss_file_kb": 6336,
+          "proc_rss_kb": 52048
+        },
+        "seconds": 5.52
+      },
+      "index_bytes": 45217799
+    },
+    {
+      "shard": "u0-lib2",
+      "build": {
+        "books": 50,
+        "chunks": 10000,
+        "cmd": "build-unified",
+        "index_bytes": 22598054,
+        "mem": {
+          "cg_anon": 44396544,
+          "cg_current": 69214208,
+          "cg_file": 22618112,
+          "cg_oom_kill": 0,
+          "cg_peak": 123682816,
+          "proc_hwm_kb": 101532,
+          "proc_rss_anon_kb": 43356,
+          "proc_rss_file_kb": 6580,
+          "proc_rss_kb": 49936
+        },
+        "seconds": 2.7
+      },
+      "index_bytes": 22598054
+    },
+    {
+      "shard": "u1-lib2",
+      "build": {
+        "books": 50,
+        "chunks": 10000,
+        "cmd": "build-unified",
+        "index_bytes": 22631324,
+        "mem": {
+          "cg_anon": 43728896,
+          "cg_current": 69177344,
+          "cg_file": 22650880,
+          "cg_oom_kill": 0,
+          "cg_peak": 123011072,
+          "proc_hwm_kb": 100964,
+          "proc_rss_anon_kb": 42708,
+          "proc_rss_file_kb": 6400,
+          "proc_rss_kb": 49108
+        },
+        "seconds": 2.65
+      },
+      "index_bytes": 22631324
+    },
+    {
+      "shard": "u1-lib3",
+      "build": {
+        "books": 100,
+        "chunks": 20000,
+        "cmd": "build-unified",
+        "index_bytes": 45288491,
+        "mem": {
+          "cg_anon": 46850048,
+          "cg_current": 95199232,
+          "cg_file": 45330432,
+          "cg_oom_kill": 0,
+          "cg_peak": 147144704,
+          "proc_hwm_kb": 106256,
+          "proc_rss_anon_kb": 45752,
+          "proc_rss_file_kb": 6288,
+          "proc_rss_kb": 52040
+        },
+        "seconds": 5.71
+      },
+      "index_bytes": 45288491
+    },
+    {
+      "shard": "u1-lib4",
+      "build": {
+        "books": 100,
+        "chunks": 20000,
+        "cmd": "build-unified",
+        "index_bytes": 45259831,
+        "mem": {
+          "cg_anon": 46800896,
+          "cg_current": 94961664,
+          "cg_file": 45309952,
+          "cg_oom_kill": 0,
+          "cg_peak": 146661376,
+          "proc_hwm_kb": 106540,
+          "proc_rss_anon_kb": 45704,
+          "proc_rss_file_kb": 6260,
+          "proc_rss_kb": 51964
+        },
+        "seconds": 5.7
+      },
+      "index_bytes": 45259831
+    }
+  ],
+  "queries": [
+    {
+      "shard": "u0-lib0",
+      "scope": "全部分片内图书",
+      "exact": 18,
+      "queries": 18,
+      "truth": 104356,
+      "got": 104356,
+      "p50": 1.03,
+      "peak": 4612096
+    },
+    {
+      "shard": "u0-lib0",
+      "scope": "集合 3/101",
+      "exact": 18,
+      "queries": 18,
+      "truth": 44026,
+      "got": 44026,
+      "p50": 0.78,
+      "peak": 4870144
+    },
+    {
+      "shard": "u0-lib1",
+      "scope": "全部分片内图书",
+      "exact": 18,
+      "queries": 18,
+      "truth": 103995,
+      "got": 103995,
+      "p50": 1.0,
+      "peak": 4616192
+    },
+    {
+      "shard": "u0-lib1",
+      "scope": "单本 123",
+      "exact": 18,
+      "queries": 18,
+      "truth": 1030,
+      "got": 1030,
+      "p50": 0.29,
+      "peak": 5140480
+    },
+    {
+      "shard": "u0-lib1",
+      "scope": "集合 3/101",
+      "exact": 18,
+      "queries": 18,
+      "truth": 45790,
+      "got": 45790,
+      "p50": 0.78,
+      "peak": 4341760
+    },
+    {
+      "shard": "u0-lib2",
+      "scope": "全部分片内图书",
+      "exact": 18,
+      "queries": 18,
+      "truth": 52085,
+      "got": 52085,
+      "p50": 0.56,
+      "peak": 5140480
+    },
+    {
+      "shard": "u0-lib2",
+      "scope": "集合 3/101",
+      "exact": 18,
+      "queries": 18,
+      "truth": 21759,
+      "got": 21759,
+      "p50": 0.56,
+      "peak": 4870144
+    },
+    {
+      "shard": "u1-lib2",
+      "scope": "全部分片内图书",
+      "exact": 18,
+      "queries": 18,
+      "truth": 51998,
+      "got": 51998,
+      "p50": 0.48,
+      "peak": 4337664
+    },
+    {
+      "shard": "u1-lib2",
+      "scope": "集合 3/101",
+      "exact": 18,
+      "queries": 18,
+      "truth": 22929,
+      "got": 22929,
+      "p50": 0.56,
+      "peak": 4136960
+    },
+    {
+      "shard": "u1-lib3",
+      "scope": "全部分片内图书",
+      "exact": 18,
+      "queries": 18,
+      "truth": 104694,
+      "got": 104694,
+      "p50": 0.91,
+      "peak": 4661248
+    },
+    {
+      "shard": "u1-lib3",
+      "scope": "集合 3/101",
+      "exact": 18,
+      "queries": 18,
+      "truth": 44128,
+      "got": 44128,
+      "p50": 0.77,
+      "peak": 5128192
+    },
+    {
+      "shard": "u1-lib4",
+      "scope": "全部分片内图书",
+      "exact": 18,
+      "queries": 18,
+      "truth": 104206,
+      "got": 104206,
+      "p50": 1.03,
+      "peak": 4345856
+    },
+    {
+      "shard": "u1-lib4",
+      "scope": "集合 3/101",
+      "exact": 18,
+      "queries": 18,
+      "truth": 44673,
+      "got": 44673,
+      "p50": 0.78,
+      "peak": 4608000
+    }
+  ],
+  "fanout": {
+    "shards": 6,
+    "exact": 18,
+    "queries": 18,
+    "truth": 521334,
+    "got": 521334,
+    "p50": 5.01,
+    "max_shard_p50": 1.03
+  }
+}

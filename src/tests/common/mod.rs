@@ -144,7 +144,9 @@ impl TestApp {
             builder = builder.header(*k, *v);
         }
 
-        let req = builder.body(body.unwrap_or_else(Body::empty)).expect("build request");
+        let req = builder
+            .body(body.unwrap_or_else(Body::empty))
+            .expect("build request");
         let res = self.app.clone().oneshot(req).await.expect("send request");
         let status = res.status();
         let headers = res.headers().clone();

@@ -2,7 +2,7 @@
 name = "yunge"
 version = "0.0.1"
 edition = "2021"
-rust-version = "1.80"
+rust-version = "1.91"
 authors = ["Book Server Team"]
 description = "云阁 Yunge — Rust/Axum + React PWA"
 license = "MIT OR Apache-2.0"
@@ -14,7 +14,7 @@ codegen-units = 1
 strip = true
 # 严禁使用 panic = "abort"：PDF/EPUB 解析库遇到畸形文件会 panic，
 # 必须依赖 unwind + catch_unwind 把 panic 限制在单次请求内。
-# 参考: blueprints/21-PDF处理实现.md §2.0, blueprints/39-Cargo.toml完整配置.md
+# 参考: blueprints/60-内容处理与导入/21-PDF处理实现.md §2.0, blueprints/10-架构/39-Cargo.toml完整配置.md
 
 [profile.dev]
 opt-level = 1
@@ -35,15 +35,24 @@ color-eyre = "0.6"
 thiserror = "1"
 async-trait = "0.1"
 sqlx = { version = "0.9", features = ["runtime-tokio", "tls-rustls", "sqlite", "chrono", "migrate"] }
-# ⚠️ 主库已定为 PostgreSQL 16（blueprints/55-全局架构收敛决议.md D-02/D-03）。
+# ⚠️ 主库已定为 PostgreSQL 16（blueprints/10-架构/55-全局架构收敛决议.md D-02/D-03）。
 # 上方 `sqlite` feature 是迁移前的过渡态；切 PG 时改为 "postgres"，不要两者并存。
 chrono = { version = "0.4", features = ["serde"] }
+
+# ===== 搜索（60-搜索语义与后端契约 §5）=====
+# NFC 归一化；宽度折叠/假名映射由我们自己实现（禁 NFKC）
+unicode-normalization = "0.1"
 
 # ===== 阶段 3: 认证 =====
 uuid = { version = "1", features = ["v4", "serde"] }
 bcrypt = "0.19"
 jsonwebtoken = "9"
 dotenvy = "0.15"
+
+[dev-dependencies]
+# 仅用于阶段 1 对拍：验证内置 NgramTokenizer 的码点边界与我们的归一化一致。
+# 正式接入搜索服务时移入 [dependencies]。
+tantivy = "0.27"
 
 # ── Lint: clippy 分级管控 ──
 # correctness = deny  (100% bug, 阻断编译)
@@ -56,6 +65,10 @@ unwrap_used = "deny"
 expect_used = "deny"
 dbg_macro = "deny"
 print_stdout = "deny"
+# `too_many_lines` 属于 pedantic 组（本文件设为 allow），必须单独启用。
+# 55-ADR D-24 / 59-工程标准 §4 F-2：函数 >100 行由它拦。
+# 阈值可用 clippy.toml 的 too-many-lines-threshold 调整。
+too_many_lines = "warn"
 suspicious = { level = "warn", priority = 1 }
 complexity = { level = "warn", priority = 1 }
 style = { level = "warn", priority = -1 }

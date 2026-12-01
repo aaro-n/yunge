@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+
+# 生成物：语料 / truth / TSV，可由 run.py gen 重建
+data/
+_norm_*.txt
+
+# pgbench 临时脚本（pgroonga_validate.py 生成）
+results-limited/*/bench-q*.sql

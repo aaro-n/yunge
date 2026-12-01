@@ -3,7 +3,7 @@
 //! 提取 Bearer Token → 验证 JWT → 将 `Claims` 注入 request extensions。
 //! 下游 Handler 通过 `Extension<Claims>` 读取 `claims.uid` 做数据隔离。
 //!
-//! 参考: blueprints/15-认证与安全.md, reference/reference-code/jwt_error_kind_match.rs
+//! 参考: blueprints/50-认证与安全/15-认证与安全.md, reference/reference-code/jwt_error_kind_match.rs
 
 use axum::{
     body::Body,

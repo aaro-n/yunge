@@ -1,6 +1,6 @@
 //! 书籍服务 — 业务编排层
 //!
-//! 参考: blueprints/06-Rust项目结构.md §层间数据传输
+//! 参考: blueprints/10-架构/06-Rust项目结构.md §层间数据传输
 //!       Handler 不直接调 repository，通过 service 编排；所有方法强制携带 user_id。
 
 use std::sync::Arc;
@@ -106,7 +106,14 @@ impl BookService {
         if title.trim().is_empty() {
             return Err(AppError::InvalidInput("书名不能为空".into()));
         }
-        let book = Book::new(user_id, title.trim().to_owned(), author, file_path, file_size, mime_type);
+        let book = Book::new(
+            user_id,
+            title.trim().to_owned(),
+            author,
+            file_path,
+            file_size,
+            mime_type,
+        );
         let created = self.book_repo.create(&book).await?;
         Ok(BookResponse::from(created))
     }
@@ -169,7 +176,10 @@ impl BookService {
             return Err(AppError::InvalidInput("搜索关键词不能为空".into()));
         }
         let offset = (page - 1) * limit;
-        let (books, total) = self.book_repo.search(user_id, q.trim(), offset, limit).await?;
+        let (books, total) = self
+            .book_repo
+            .search(user_id, q.trim(), offset, limit)
+            .await?;
 
         Ok(BookListResponse {
             books: books.into_iter().map(BookResponse::from).collect(),

@@ -1,0 +1,14 @@
+{
+  "mode": "groonga",
+  "scale": "s2",
+  "image": "groonga/groonga:latest",
+  "docs": 500,
+  "chunks": 100000,
+  "load_seconds": 81.58,
+  "index_seconds": 81.58,
+  "index_size": "696.3 MB",
+  "table_size": "n/a",
+  "db_size": "n/a",
+  "container_mem": "259.7MiB / 5.789GiB",
+  "limit": false
+}

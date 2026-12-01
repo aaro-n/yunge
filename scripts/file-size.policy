@@ -1,0 +1,11 @@
+# 单文件代码规模阈值（55-ADR D-24 / 59-工程标准 §3）
+#
+# 唯一数字来源，由两处读取：
+#   build.rs                    → 编译期：超告警线打印 cargo:warning，超硬上限编译失败
+#   scripts/check-file-size.sh  → 告警 + CI 快速失败
+#
+# 单位：行（与 wc -l 一致，含注释与空行）
+warn_source_lines=400
+max_source_lines=800
+warn_test_lines=600
+max_test_lines=1200

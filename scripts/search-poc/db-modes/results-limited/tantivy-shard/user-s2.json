@@ -1,0 +1,111 @@
+{
+  "mode": "user",
+  "scale": "s2",
+  "builds": [
+    {
+      "shard": "user_0",
+      "build": {
+        "books": 250,
+        "chunks": 50000,
+        "cmd": "build-unified",
+        "index_bytes": 113079994,
+        "mem": {
+          "cg_anon": 49340416,
+          "cg_current": 180793344,
+          "cg_file": 126140416,
+          "cg_oom_kill": 0,
+          "cg_peak": 245002240,
+          "proc_hwm_kb": 120004,
+          "proc_rss_anon_kb": 48184,
+          "proc_rss_file_kb": 6332,
+          "proc_rss_kb": 54516
+        },
+        "seconds": 14.7
+      },
+      "index_bytes": 113079994
+    },
+    {
+      "shard": "user_1",
+      "build": {
+        "books": 250,
+        "chunks": 50000,
+        "cmd": "build-unified",
+        "index_bytes": 113149252,
+        "mem": {
+          "cg_anon": 49389568,
+          "cg_current": 167530496,
+          "cg_file": 113250304,
+          "cg_oom_kill": 0,
+          "cg_peak": 219521024,
+          "proc_hwm_kb": 119824,
+          "proc_rss_anon_kb": 48232,
+          "proc_rss_file_kb": 6268,
+          "proc_rss_kb": 54500
+        },
+        "seconds": 14.92
+      },
+      "index_bytes": 113149252
+    }
+  ],
+  "queries": [
+    {
+      "shard": "user_0",
+      "scope": "全部分片内图书",
+      "exact": 18,
+      "queries": 18,
+      "truth": 260436,
+      "got": 260436,
+      "p50": 2.38,
+      "peak": 5570560
+    },
+    {
+      "shard": "user_0",
+      "scope": "单本 123",
+      "exact": 18,
+      "queries": 18,
+      "truth": 1030,
+      "got": 1030,
+      "p50": 0.41,
+      "peak": 4620288
+    },
+    {
+      "shard": "user_0",
+      "scope": "集合 3/101",
+      "exact": 18,
+      "queries": 18,
+      "truth": 111575,
+      "got": 111575,
+      "p50": 1.73,
+      "peak": 4395008
+    },
+    {
+      "shard": "user_1",
+      "scope": "全部分片内图书",
+      "exact": 18,
+      "queries": 18,
+      "truth": 260898,
+      "got": 260898,
+      "p50": 2.41,
+      "peak": 6131712
+    },
+    {
+      "shard": "user_1",
+      "scope": "集合 3/101",
+      "exact": 18,
+      "queries": 18,
+      "truth": 111730,
+      "got": 111730,
+      "p50": 1.61,
+      "peak": 5120000
+    }
+  ],
+  "fanout": {
+    "shards": 2,
+    "exact": 18,
+    "queries": 18,
+    "truth": 521334,
+    "got": 521334,
+    "p50": 4.79,
+    "max_shard_p50": 2.41
+  }
+}

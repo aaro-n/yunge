@@ -1,7 +1,7 @@
 //! 认证 Handler — 注册与登录
 //!
 //! 路由：POST /api/v1/auth/register, POST /api/v1/auth/login
-//! 参考: blueprints/15-认证与安全.md, blueprints/52-MVP最小可运行计划.md
+//! 参考: blueprints/50-认证与安全/15-认证与安全.md, blueprints/00-总览/52-MVP最小可运行计划.md
 
 use axum::{extract::State, http::StatusCode, Json};
 use serde::Deserialize;

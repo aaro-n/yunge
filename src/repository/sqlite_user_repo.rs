@@ -88,10 +88,7 @@ impl UserRepo for SqliteUserRepo {
             .await?;
         tx.commit().await?;
 
-        Ok(User {
-            id,
-            ..user.clone()
-        })
+        Ok(User { id, ..user.clone() })
     }
 }
 

@@ -1,0 +1,16 @@
+{
+  "mode": "native",
+  "scale": "s1",
+  "image": "postgres:16-alpine",
+  "version": "PostgreSQL 16.16 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit",
+  "docs": 64,
+  "chunks": 1472,
+  "load_seconds": 0.91,
+  "index_seconds": 0.29,
+  "index_size": "3512 kB",
+  "table_size": "10 MB",
+  "db_size": "19 MB",
+  "data_dir_size": "73.0 MB",
+  "container_mem": "69.52MiB / 5.789GiB",
+  "limit": false
+}

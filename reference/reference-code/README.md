@@ -76,9 +76,9 @@ cp reference-code/domain_models_komga.rs crates/book-server-domain/src/models/ko
 
 | 当需要了解... | 查阅... |
 |--------------|--------|
-| **设计背景和决策理由** | `../../blueprints/53-技术吸收与溯源指南.md`（附录二：检查表） |
-| **具体落地到哪个 Cargo crate** | `../../blueprints/51-模块化切割方案.md` |
-| **Rust 数据结构定义** | `../../blueprints/20-数据模型实现.md` |
+| **设计背景和决策理由** | `../../blueprints/95-参考与研究/53-技术吸收与溯源指南.md`（附录二：检查表） |
+| **具体落地到哪个 Cargo crate** | `../../blueprints/10-架构/51-模块化切割方案.md` |
+| **Rust 数据结构定义** | `../../blueprints/20-数据库与存储/20-数据模型实现.md` |
 | **可复制的示例代码** | **本目录** `*.rs` 文件 |
 | **为何选择某个方案而非另一个** | 本目录 `*.rs` 文件头部注释 + `../comparisons/` |
 

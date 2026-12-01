@@ -4,7 +4,7 @@
 //! Phase 2: Book 实体
 //! 参考: reference/reference-code/domain_models_komga.rs
 
-pub mod user;
 pub mod book;
-pub use user::User;
+pub mod user;
 pub use book::Book;
+pub use user::User;

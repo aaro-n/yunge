@@ -1,0 +1,11 @@
+{
+  "book": 3,
+  "replaced": 27,
+  "seconds": 0.58,
+  "build_seconds": 1.08,
+  "queries": 18,
+  "before_exact": 18,
+  "after_exact": 18,
+  "before_hits": 121,
+  "after_hits": 121
+}

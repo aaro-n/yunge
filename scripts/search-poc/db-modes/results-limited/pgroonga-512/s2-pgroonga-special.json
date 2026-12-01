@@ -1,0 +1,193 @@
+{
+  "bench": {
+    "full": {
+      "cold": {
+        "concurrency": 10,
+        "seconds": 12,
+        "requests": 1,
+        "p50_ms": 1898.92,
+        "p95_ms": 1898.92,
+        "max_ms": 1898.92,
+        "tps": 0.181171,
+        "latency_avg_ms": 55196.38,
+        "ssl": null,
+        "error": "d possibly corrupted shared memory.\nHINT:  In a moment you should be able to reconnect to the database and repeat your command.\npgbench: client 1 receiving\npgbench: error: client 1 aborted in command 0 (SQL) of script 5; perhaps the backend died while processing\npgbench: client 5 receiving\npgbench: error: client 5 aborted in command 0 (SQL) of script 1; perhaps the backend died while processing\npgbench: client 9 receiving\npgbench: error: client 9 aborted in command 0 (SQL) of script 5; perhaps the backend died while processing\npgbench: error: Run was aborted; the above results are incomplete.\n"
+      },
+      "warm": [
+        {
+          "concurrency": 1,
+          "seconds": 20,
+          "requests": 70,
+          "p50_ms": 227.72,
+          "p95_ms": 577.85,
+          "max_ms": 670.03,
+          "tps": 3.426222,
+          "latency_avg_ms": 291.867,
+          "ssl": null,
+          "error": null
+        },
+        {
+          "concurrency": 5,
+          "seconds": 20,
+          "requests": 54,
+          "p50_ms": 2116.91,
+          "p95_ms": 3182.02,
+          "max_ms": 3203.34,
+          "tps": 2.548432,
+          "latency_avg_ms": 1961.991,
+          "ssl": null,
+          "error": null
+        },
+        {
+          "concurrency": 10,
+          "seconds": 20,
+          "requests": 7,
+          "p50_ms": 4686.97,
+          "p95_ms": 5593.88,
+          "max_ms": 5593.88,
+          "tps": 1.078034,
+          "latency_avg_ms": 9276.146,
+          "ssl": null,
+          "error": "process exited abnormally and possibly corrupted shared memory.\nHINT:  In a moment you should be able to reconnect to the database and repeat your command.\npgbench: client 7 receiving\npgbench: error: client 7 aborted in command 0 (SQL) of script 2; perhaps the backend died while processing\npgbench: error: client 8 aborted in command 0 (SQL) of script 5; perhaps the backend died while processing\npgbench: client 3 receiving\npgbench: error: client 3 aborted in command 0 (SQL) of script 0; perhaps the backend died while processing\npgbench: error: Run was aborted; the above results are incomplete.\n"
+        }
+      ]
+    },
+    "limit10000": {
+      "cold": {
+        "concurrency": 10,
+        "seconds": 12,
+        "requests": 72,
+        "p50_ms": 1401.21,
+        "p95_ms": 4107.57,
+        "max_ms": 4799.07,
+        "tps": 5.414185,
+        "latency_avg_ms": 1847.0,
+        "ssl": null,
+        "error": null
+      },
+      "warm": [
+        {
+          "concurrency": 1,
+          "seconds": 20,
+          "requests": 180,
+          "p50_ms": 83.25,
+          "p95_ms": 229.83,
+          "max_ms": 274.36,
+          "tps": 8.970354,
+          "latency_avg_ms": 111.478,
+          "ssl": null,
+          "error": null
+        },
+        {
+          "concurrency": 5,
+          "seconds": 20,
+          "requests": 96,
+          "p50_ms": 998.65,
+          "p95_ms": 2099.8,
+          "max_ms": 2766.63,
+          "tps": 4.642475,
+          "latency_avg_ms": 1077.012,
+          "ssl": null,
+          "error": null
+        },
+        {
+          "concurrency": 10,
+          "seconds": 20,
+          "requests": 127,
+          "p50_ms": 1295.67,
+          "p95_ms": 4302.27,
+          "max_ms": 5800.81,
+          "tps": 5.790239,
+          "latency_avg_ms": 1727.044,
+          "ssl": null,
+          "error": null
+        }
+      ]
+    }
+  },
+  "trunc": {
+    "query": "的",
+    "truth": 86798,
+    "total": 86798,
+    "limit": 10000,
+    "returned": 10000,
+    "truncated": true,
+    "false_pos_in_returned": 0,
+    "full_ms": 149.7,
+    "limit_ms": 47.325
+  },
+  "scope": {
+    "collection_books": 10,
+    "truth": 1712,
+    "got": 1712,
+    "missed": 0,
+    "false_pos": 0,
+    "exact": true,
+    "ms": 57.268
+  },
+  "acl": {
+    "split_doc": 250,
+    "unfiltered_hits": 86798,
+    "unfiltered_docs": 500,
+    "unfiltered_cross_user_docs": 250,
+    "user_a_docs": 250,
+    "user_b_docs": 250,
+    "user_a_hits": 43251,
+    "user_a_docs_hit": 250,
+    "user_a_cross_user_docs": 0,
+    "filtered_ms": 186.203
+  },
+  "inc": {
+    "loaded_chunks": 200,
+    "baseline_hits": 76,
+    "after_delete_hits": 75,
+    "after_upsert_hits": 76,
+    "unique_hits": 1,
+    "after_final_delete_hits": 75,
+    "unique_after_delete_hits": 0,
+    "reindex_seconds": 30.69,
+    "after_reindex_exact": true,
+    "after_reindex_got": 42618,
+    "after_reindex_truth": 42618,
+    "after_rollback_exact": true,
+    "after_rollback_got": 42618
+  },
+  "tls": {
+    "ssl": "on",
+    "auth_ok": true,
+    "auth_bad_rejected": true,
+    "plain": {
+      "concurrency": 1,
+      "seconds": 10,
+      "requests": 32,
+      "p50_ms": 272.31,
+      "p95_ms": 581.99,
+      "max_ms": 587.94,
+      "tps": 3.097938,
+      "latency_avg_ms": 322.795,
+      "ssl": "disable",
+      "error": null
+    },
+    "tls": {
+      "concurrency": 1,
+      "seconds": 10,
+      "requests": 34,
+      "p50_ms": 236.34,
+      "p95_ms": 589.15,
+      "max_ms": 592.63,
+      "tps": 3.252469,
+      "latency_avg_ms": 307.459,
+      "ssl": "require",
+      "error": null
+    },
+    "overhead_p95_ms": 7.16,
+    "mem": {
+      "raw": "peak=284884992\n\ncurrent=211972096\n\nevents\nlow 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0",
+      "peak": 284884992,
+      "current": 211972096,
+      "oom": 0,
+      "oom_kill": 0,
+      "docker_stats": "154.4MiB / 512MiB"
+    }
+  }
+}

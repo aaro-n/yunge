@@ -35,7 +35,10 @@ async fn duplicate_register_returns_409() {
         )
         .await;
     assert_eq!(status, StatusCode::CONFLICT);
-    assert!(json["error"].as_str().expect("error msg").contains("已存在"));
+    assert!(json["error"]
+        .as_str()
+        .expect("error msg")
+        .contains("已存在"));
     assert_eq!(json["type"], "conflict");
 }
 

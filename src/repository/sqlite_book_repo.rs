@@ -133,10 +133,7 @@ impl BookRepo for SqliteBookRepo {
             .await?;
         tx.commit().await?;
 
-        Ok(Book {
-            id,
-            ..book.clone()
-        })
+        Ok(Book { id, ..book.clone() })
     }
 
     async fn update(&self, book: &Book) -> Result<bool, AppError> {

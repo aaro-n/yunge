@@ -22,3 +22,8 @@ data/
 # 第三方源码快照（各自为独立 git 仓库，体积大，按需本地 clone）
 reference/joplin/
 reference/seacher/
+reference/tantivy-lizi/
+
+# Python 缓存
+__pycache__/
+*.pyc

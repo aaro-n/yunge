@@ -1,6 +1,6 @@
 //! 认证服务 — 注册/登录 + bcrypt + JWT 签发
 //!
-//! 参考: blueprints/15-认证与安全.md, reference/reference-code/jwt_error_kind_match.rs
+//! 参考: blueprints/50-认证与安全/15-认证与安全.md, reference/reference-code/jwt_error_kind_match.rs
 
 use std::sync::Arc;
 
@@ -33,11 +33,7 @@ impl AuthService {
     }
 
     /// 注册新用户
-    pub async fn register(
-        &self,
-        username: &str,
-        password: &str,
-    ) -> Result<AuthResponse, AppError> {
+    pub async fn register(&self, username: &str, password: &str) -> Result<AuthResponse, AppError> {
         let username = username.trim();
         if username.is_empty() {
             return Err(AppError::InvalidInput("用户名不能为空".into()));
@@ -64,8 +60,13 @@ impl AuthService {
         let user = User::new(username.to_owned(), hash);
         let created = self.user_repo.create(&user).await?;
 
-        let token = jwt::sign(created.id, &created.username, &created.role, &self.jwt_secret)
-            .map_err(|e| AppError::Internal(format!("JWT 签发失败: {e}")))?;
+        let token = jwt::sign(
+            created.id,
+            &created.username,
+            &created.role,
+            &self.jwt_secret,
+        )
+        .map_err(|e| AppError::Internal(format!("JWT 签发失败: {e}")))?;
 
         Ok(AuthResponse {
             token,
@@ -74,11 +75,7 @@ impl AuthService {
     }
 
     /// 登录
-    pub async fn login(
-        &self,
-        username: &str,
-        password: &str,
-    ) -> Result<AuthResponse, AppError> {
+    pub async fn login(&self, username: &str, password: &str) -> Result<AuthResponse, AppError> {
         let user = self
             .user_repo
             .find_by_username(username.trim())
@@ -89,10 +86,11 @@ impl AuthService {
         // bcrypt 验证（spawn_blocking）
         let password_owned = password.to_owned();
         let hash_owned = user.password_hash.clone();
-        let valid = tokio::task::spawn_blocking(move || bcrypt::verify(&password_owned, &hash_owned))
-            .await
-            .map_err(|e| AppError::Internal(format!("校验任务失败: {e}")))?
-            .map_err(|e| AppError::Internal(format!("密码校验失败: {e}")))?;
+        let valid =
+            tokio::task::spawn_blocking(move || bcrypt::verify(&password_owned, &hash_owned))
+                .await
+                .map_err(|e| AppError::Internal(format!("校验任务失败: {e}")))?
+                .map_err(|e| AppError::Internal(format!("密码校验失败: {e}")))?;
 
         if !valid {
             return Err(AppError::Unauthorized("用户名或密码错误".into()));

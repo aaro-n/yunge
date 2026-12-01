@@ -1,0 +1,78 @@
+{
+  "mode": "tantivy-n2",
+  "scale": "s1",
+  "image": "docker.m.daocloud.io/library/debian:stable-slim (tantivy 0.27 single index)",
+  "docs": 64,
+  "chunks": 1472,
+  "build_seconds": 1.04,
+  "index_size": "3.5 MB",
+  "build_mem": {
+    "cg_anon": 8007680,
+    "cg_current": 17457152,
+    "cg_file": 7516160,
+    "cg_oom_kill": 0,
+    "cg_peak": 36020224,
+    "proc_hwm_kb": 31780,
+    "proc_rss_anon_kb": 7820,
+    "proc_rss_file_kb": 6384,
+    "proc_rss_kb": 14204
+  },
+  "query_mem": {
+    "global": {
+      "cg_anon": 704512,
+      "cg_current": 2027520,
+      "cg_file": 0,
+      "cg_oom_kill": 0,
+      "cg_peak": 4616192,
+      "proc_hwm_kb": 9528,
+      "proc_rss_anon_kb": 688,
+      "proc_rss_file_kb": 8840,
+      "proc_rss_kb": 9528
+    },
+    "single": {
+      "cg_anon": 1650688,
+      "cg_current": 3035136,
+      "cg_file": 0,
+      "cg_oom_kill": 0,
+      "cg_peak": 4603904,
+      "proc_hwm_kb": 10588,
+      "proc_rss_anon_kb": 1612,
+      "proc_rss_file_kb": 8976,
+      "proc_rss_kb": 10588
+    },
+    "set": {
+      "cg_anon": 1671168,
+      "cg_current": 3125248,
+      "cg_file": 0,
+      "cg_oom_kill": 0,
+      "cg_peak": 4608000,
+      "proc_hwm_kb": 10384,
+      "proc_rss_anon_kb": 1632,
+      "proc_rss_file_kb": 8752,
+      "proc_rss_kb": 10384
+    },
+    "library": {
+      "cg_anon": 708608,
+      "cg_current": 1998848,
+      "cg_file": 0,
+      "cg_oom_kill": 0,
+      "cg_peak": 4358144,
+      "proc_hwm_kb": 9876,
+      "proc_rss_anon_kb": 692,
+      "proc_rss_file_kb": 9184,
+      "proc_rss_kb": 9876
+    },
+    "collection": {
+      "cg_anon": 1662976,
+      "cg_current": 2985984,
+      "cg_file": 0,
+      "cg_oom_kill": 0,
+      "cg_peak": 4747264,
+      "proc_hwm_kb": 10576,
+      "proc_rss_anon_kb": 1624,
+      "proc_rss_file_kb": 8952,
+      "proc_rss_kb": 10576
+    }
+  },
+  "limit": true
+}

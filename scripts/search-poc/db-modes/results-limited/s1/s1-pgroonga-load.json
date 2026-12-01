@@ -1,0 +1,16 @@
+{
+  "mode": "pgroonga",
+  "scale": "s1",
+  "image": "groonga/pgroonga:latest-alpine-16",
+  "version": "PostgreSQL 16.15 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit",
+  "docs": 64,
+  "chunks": 1472,
+  "load_seconds": 0.56,
+  "index_seconds": 1.01,
+  "index_size": "140.1 MB",
+  "table_size": "4472 kB",
+  "db_size": "153 MB",
+  "data_dir_size": "191.2 MB",
+  "container_mem": "88.07MiB / 512MiB",
+  "limit": true
+}

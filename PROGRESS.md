@@ -1,8 +1,8 @@
 # 🏗️ 云阁 Yunge — 开发进度
 
-> 更新时间: 2026-11-23
-> 历史计划参考: `blueprints/52-MVP最小可运行计划.md`（未按当前代码状态重排，不是当前执行清单）
-> **架构唯一事实源**: `blueprints/55-全局架构收敛决议.md`（与其余蓝图冲突时以此为准）
+> 更新时间: 2026-11-30
+> 历史计划参考: `blueprints/00-总览/52-MVP最小可运行计划.md`（未按当前代码状态重排，不是当前执行清单）
+> **架构唯一事实源**: `blueprints/10-架构/55-全局架构收敛决议.md`（与其余蓝图冲突时以此为准）
 > 状态口径：此文记录代码已实现项；蓝图的“完成”只代表设计材料，不代表功能交付。
 
 ---
@@ -12,11 +12,34 @@
 | 项 | 结论 |
 | :--- | :--- |
 | **主数据库** | **PostgreSQL 16**（开发 / 测试 / 生产同方言，`55-ADR` D-02/D-03） |
-| **当前代码状态** | ⚠️ **仍为 SQLite 过渡态**（`sqlx` 未切 `postgres` feature，仓储类名仍 `Sqlite*Repo`） |
-| **迁移清单** | `blueprints/55-全局架构收敛决议.md` §7（依赖 → 迁移脚本 → 仓储 → 测试 → 文档回写） |
+| **当前代码状态** | ⚠️ **仍为 SQLite 过渡态**（`sqlx` 未切 `postgres` feature，仓储类名仍 `Sqlite*Repo`）；按 `71` S-10 将直接建立全新 PG baseline，**不迁移 SQLite 数据** |
+| **迁移清单** | `blueprints/10-架构/55-全局架构收敛决议.md` §7（依赖 → 迁移脚本 → 仓储 → 测试 → 文档回写） |
 
 > 新增代码、迁移脚本、查询与测试**一律按 PG 写**，不再新增 SQLite 分支。
 > 迁移完成前，任何“已完成 PG”的表述都是不准确的。
+
+---
+
+## 🖥️ 运行环境与资源预算（已确认 2026-11-27）
+
+> 唯一事实源：`blueprints/10-架构/55-全局架构收敛决议.md` §0.2 / D-23 / §9。本节只记结论与待办。
+
+| 项 | 结论 |
+| :--- | :--- |
+| **应用节点** | 1 vCPU / **512 MB**，由本项目独占 |
+| **主库位置** | PostgreSQL 16，**独立 VPS**（不占应用节点内存） |
+| **构建** | 只在 CI / 开发机；节点只接收 musl 静态二进制与 `web/dist`（节点上编译必 OOM） |
+| **容器** | 应用节点**不用 Docker**（daemon 常驻 ~100 MB），systemd 直接运行 |
+| **内存护栏** | `MemoryHigh=320M` / `MemoryMax=400M` + 1 GB swap |
+| **搜索节点** | 独立第三台 **1 vCPU / 512 MB**（与 App、PG 分离）；App↔搜索必须 **HTTPS + 证书校验**（`55` D-26） |
+
+**尚不符约束、必须收敛的项**（`55` §9.2 / §9.5）：
+
+- [ ] 上传上限 `MAX_UPLOAD_BYTES` 200 MiB → **64 MiB**（CLI 包）；Web 原始文件上传返回 `400 cli_package_required`
+- [ ] 文本解析加 **`Semaphore(1)`** 并发闸门
+- [ ] 生产 `.env` 设 `YUNGE_BCRYPT_COST=10`
+- [ ] PG 池参数（5 / min 1 / acquire 5s）与 `statement_timeout=5s`
+- [ ] 反例检查：**不得**对 `/:id/file` 启用传输压缩（与 Range/206 冲突）
 
 ---
 
@@ -76,7 +99,7 @@
 - [x] `repository/book_repo.rs` — `BookRepo` trait（所有方法强制 `user_id`）
 - [x] `repository/sqlite_book_repo.rs` — SQLite 实现 + 4 个测试
 - [x] `service/book_service.rs` — BookService 编排层（DTO 转换 + 输入验证）
-- [x] `handler/book_handler.rs` — 通过 BookService 调用，BookResponse DTO 隔离
+- [x] `handler/book/{dto,crud,upload,file}.rs` — 按关注点拆分（D-24，原 524 行单文件），通过 BookService 调用，BookResponse DTO 隔离
   - `GET /api/v1/documents` — 分页列表
   - `GET /api/v1/documents/search?q=` — 搜索
   - `GET /api/v1/documents/:id` — 详情
@@ -101,6 +124,36 @@
 - [x] SPA 生产模式路由回退修复
 - [x] API 客户端 `client.ts`（ApiError 含 status/type + 401 自动登出 + blob/upload）
 
+### 搜索 — 设计已定，待实现
+
+- [x] `src/search/normalizer.rs` — 对齐 `60` §5：NFC → 半角假名→全角 → 全角 ASCII→半角 → Unicode 空白折叠 → 小写 → 再 NFC（不做 NFKC；零宽字符保留）
+- [x] `NormalizedText` 偏移映射（输出字符 → NFC scalar 下标）；`NORMALIZER_VERSION = nfc-v1`
+- [x] `src/tests/normalizer_test.rs` — **207 条 golden vectors**：NFC 等价、全角 ASCII、半角假名、浊音合成、空白、大小写、防 NFKC、幂等、偏移
+- [x] `Cargo.toml` `rust-version` 1.80 → **1.91**（Tantivy 0.27 前置；external 仍为可选增强）
+- [x] `blueprints/30-搜索/71-搜索实施决议.md` — 2026-11-30 收口 41 项搜索决策（资源、PGroonga 可选、客户端处理、原生 FTS、归一化、external/Web 边界）
+- [x] `blueprints/30-搜索/72-内容与导入协议.md` / `73-搜索一致性与迁移协议.md` — R2 拆分骨架（S-E）；71 冻结为决策史
+- [x] **R2-01**：chunk 唯一约束 `UNIQUE(document_id, content_version, chunk_no)` + `documents.active_content_version`
+- [x] **S-A**：删除 `pgroonga_supplement`，实例级 `native` / `pgroonga_full` / `external`
+- [x] **S-D**：分页改 `offset/limit`，取消 keyset、`search_generation` 与 HMAC 游标
+- [x] **R2-02**：staging 内容版本 + 分批写入（≤100 条且 ≤1 MiB/批）+ 短事务切换；`import_jobs` 增 `staging_content_version` / `written_chunks` / `total_chunks` / `content_sha256`
+- [x] `60` 升 **v7**；`04` 当前搜索 baseline 同步三模式、`active_content_version`、staging 字段
+- [ ] **P0：PG baseline 迁移** — 新 `001`–`005`（users/documents/document_chunks/search 索引/seed），SQLite 数据全部丢弃
+- [ ] `document_chunks`：`content_nfc` + `content_norm` 双列、`content_tsv` 生成列、`search_backend`/`ts_config`、`locator JSONB`；`chunk_id` 统一 `i64`；`char_start/end` 半开 + CHECK
+- [ ] `documents`：`title_norm`/`author_norm`、`search_analyzer_version`/`analyzer_fingerprint`、`content_updated_at`、`active_content_version`
+- [ ] 客户端 CLI 包：BagIt + Readium（provisional）、`chunks.jsonl`、`content.txt`、`pack_id`、大文件 S3 暂存
+- [ ] 服务端导入：staging 分批写入 + 短事务切换；版本/checksum/chunk 不变量校验、`content_norm` 重算、`import_state` 状态机；Web 直传返回 `400 cli_package_required`
+- [ ] 索引迁移：实例 `desired_mode` / `active_mode` / `migration_state` + 单书 `index_state`；逐书验证后切换（无 supplement）
+- [ ] 原生 FTS：按 `ts_config` 分组、`plainto_tsquery`（关键词 AND）、GIN、`documents` 驱动 + `LATERAL` 每书取 1 chunk
+- [ ] 分页：`offset/limit`（默认 20、上限 50、`offset` ≤10,000）、`has_more` / `next_offset`、`partial_reasons` / `failed_count`（S-D）
+- [ ] 搜索 API：单端点合并元数据/正文、`search-config`、`partial`/`truncated`/`no_searchable_terms`；纯零宽查询 `400 query_empty`
+- [ ] 语言：脚本统计 + `whatlang`、手动优先、`mixed`、ISO→`pg_ts_config` 映射
+- [ ] PGroonga：用户安装后按 `71` U-2 做契约 PoC；检测 available/installed/index_ready；启用即全库切换；默认不安装
+- [ ] S3：`content.txt.zst` / `chunks.jsonl.zst`、复制后 SHA-256、孤儿清理、删除 tombstone/异步任务
+- [ ] PG 参数：`autovacuum_max_workers=1`、`max_parallel_maintenance_workers=0`、`maintenance_work_mem≤32 MB`、PgBouncer、语句超时
+- [ ] 测试：NFC 属性/模糊测试、chunk overlap 64 字窗口、ACL、分页、导入重试、分析器版本重建、复合外键、DR
+- [ ] **Phase 2（S-B）**：客户端 SQLite FTS5 本地索引、离线优先、`chunks.jsonl` 可重建性
+- [ ] external（Tantivy/Groonga）：可选增强，MVP 不实现；启用前跑 N1–N7
+
 ### 质量工具
 
 - [x] `color-eyre` 替代 anyhow（错误带行号+变量+原因链）
@@ -110,6 +163,8 @@
 - [x] Zod 运行时 API 响应校验（5 个 schema 覆盖所有 Book API）
 - [x] ErrorBoundary 组件（崩溃时优雅降级，不白屏）
 - [x] `deny.toml`（cargo-deny 依赖安全审计）
+- [x] `build.rs` + `scripts/check-file-size.sh` — 单文件 **>400 行告警、>800 行编译失败**（测试 600/1200，D-24）
+- [x] `blueprints/00-总览/59-工程标准.md` — 分层/组织/文件规模/函数/API/测试/变更粒度统一规范
 - [x] `.cargo/config.toml`（中科大稀疏索引，国内下载加速）
 
 ### 运维配置
@@ -131,13 +186,13 @@
 | 步骤 | 内容 |
 |------|------|
 | 1 | `Cargo.toml` 的 `sqlx` feature `sqlite` → `postgres`；新增 `docker-compose.yml`（PG 16） |
-| 2 | 迁移脚本 `001`–`004` 改写为 PG 方言（`BIGSERIAL`/`JSONB`/`TIMESTAMPTZ`） |
+| 2 | 建立全新 PG baseline `001`–`005`（users / documents / document_chunks / search 索引 / seed）；SQLite 数据全部丢弃，不迁移 |
 | 3 | `src/db/mod.rs` 换 `PgPoolOptions`；`AppState.db` 类型改 `PgPool` |
 | 4 | 仓储 `sqlite_*_repo.rs` → `pg_*_repo.rs`；`?` → `$n`；`last_insert_rowid()` → `RETURNING id` |
 | 5 | 测试改 `testcontainers-rs`；CI 加 `postgres:16` 服务 |
 | 6 | 文档回写（README / PROGRESS / `04` / `19` / `50` 去过渡态注记） |
 
-完整清单：`blueprints/55-全局架构收敛决议.md` §7
+完整清单：`blueprints/10-架构/55-全局架构收敛决议.md` §7
 
 ### Phase 2（剩余）
 
@@ -154,7 +209,7 @@
 | 模块 | 蓝图 |
 |------|------|
 | PDF 文字提取 | `21-PDF处理实现.md` |
-| 正文全文/CJK 搜索（后端与 tokenizer 待 ADR/PoC） | `05-分词搜索方案.md` |
+| 正文搜索 | 默认原生 FTS；PGroonga 由用户安装并后台选择补缺/全量；客户端 CLI 做提取/归一化/chunk；PG 为正文/ACL 权威；external 为可选增强，MVP 不实现。实现清单见“搜索 — 设计已定，待实现” | `55` D-32、`71-搜索实施决议.md`、`60` v6 |
 | W3C Web Annotation 标注 | `25-WebAnnotation验证方案.md` |
 | CRDT 同步（Automerge） | `42-CRDT冲突解决.md` |
 | KOReader/Kobo 兼容 | `29-第三方阅读器兼容方案.md` |
@@ -169,10 +224,10 @@
 
 | 指标 | 数值 |
 |------|------|
-| 源文件 (Rust) | 27 |
-| 源文件 (TypeScript) | 20 |
+| 源文件 (Rust) | 37（`src/` 36 + `build.rs` 1） |
+| 源文件 (TypeScript) | 28 |
 | 依赖 crate (Rust) | 17 |
 | 依赖包 (npm) | 14 |
-| 测试 | 27 passed, 0 failed |
-| 蓝图文档 | 55（含 1 份架构收敛 ADR） |
-| 质量工具 | 6 (color-eyre/tracing-error/clippy/ESLint/Zod/ErrorBoundary) |
+| 测试 | 43 passed, 0 failed |
+| 蓝图文档 | 61（含 1 份架构收敛 ADR、1 份工程标准、1 份搜索契约、1 份搜索实施决议） |
+| 质量工具 | 9（color-eyre / tracing-error / clippy / ESLint / Zod / ErrorBoundary / build.rs 行数检查 / cargo-deny / check-file-size.sh） |

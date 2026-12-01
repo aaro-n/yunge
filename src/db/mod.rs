@@ -3,7 +3,7 @@
 //! 阶段 2: SQLite 连接池 + 迁移
 //! 迁移文件: src/db/migrations/*.sql
 //!
-//! ⚠️ **主库已定为 PostgreSQL 16**（blueprints/55-全局架构收敛决议.md D-02/D-03）。
+//! ⚠️ **主库已定为 PostgreSQL 16**（blueprints/10-架构/55-全局架构收敛决议.md D-02/D-03）。
 //! 本模块当前仍是 SQLite 过渡态实现；切换步骤见该文档 §7，
 //! 请勿在此基础上新增 SQLite 专有逻辑（PRAGMA、`last_insert_rowid()` 等）。
 //!
@@ -50,4 +50,3 @@ pub async fn run_migrations(pool: &SqlitePool) -> color_eyre::Result<()> {
     sqlx::migrate!("./src/db/migrations").run(pool).await?;
     Ok(())
 }
-

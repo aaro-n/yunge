@@ -6,7 +6,7 @@
 //!   * 5xx 一律对外脱敏，细节只写日志；
 //!   * `type` 是稳定的机器可读 slug，前端可据此做兜底（如 unauthorized → 登出）。
 //!
-//! 参考: blueprints/43-错误处理策略.md
+//! 参考: blueprints/10-架构/43-错误处理策略.md
 
 use axum::{
     http::StatusCode,
