@@ -1,0 +1,113 @@
+openapi: 3.1.0
+info:
+  title: Tantivy Search Engine API
+  version: 0.0.0
+  description: |
+    S1-C service shell only. Business write and search endpoints are added in
+    S2 after the S1 kill-gate. Error bodies use RFC 9457 Problem Details with
+    the project's stable `code` and a `request_id` extension.
+servers:
+  - url: http://127.0.0.1:8080
+paths:
+  /health/live:
+    get:
+      operationId: healthLive
+      summary: Process liveness
+      responses:
+        "200":
+          description: The process is alive.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthLive"
+  /health/ready:
+    get:
+      operationId: healthReady
+      summary: Service readiness
+      responses:
+        "200":
+          description: An active index generation is ready.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthReady"
+        "503":
+          description: No active index generation is available.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /version:
+    get:
+      operationId: getVersion
+      summary: Build and contract versions
+      responses:
+        "200":
+          description: Version information for clients and operations.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Version"
+components:
+  schemas:
+    HealthLive:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          const: ok
+    HealthReady:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          const: ready
+    Version:
+      type: object
+      additionalProperties: false
+      required:
+        - engine_version
+        - api_version
+        - profile_id
+        - normalizer_version
+        - tantivy_version
+      properties:
+        engine_version:
+          type: string
+        api_version:
+          type: string
+        profile_id:
+          type: string
+        normalizer_version:
+          type: string
+        tantivy_version:
+          type: string
+    Problem:
+      type: object
+      additionalProperties: true
+      required: [title, status, code, request_id]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+        code:
+          type: string
+          description: Stable engine error code.
+        request_id:
+          type: string
+          description: Correlation ID for logs and support.

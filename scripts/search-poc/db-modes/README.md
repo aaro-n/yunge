@@ -30,6 +30,7 @@ scripts/search-poc/db-modes/
 ├── pgroonga_validate.py    # PGroonga 512 MB 专项：并发/截断/增量/SSL/ACL
 ├── tantivy_n2.py           # Tantivy N2：单索引 + document_id/library_id/collection_ids 过滤 + 并发/增量
 ├── tantivy_shard.py        # Tantivy 分片路由：按 user / user-library 拆索引 + fan-out
+├── paradedb_validate.py   # ParadeDB pg_search：Tantivy+PG 插件，512 MB 专项
 ├── schema.sql              # 项目搜索 schema 的 PoC 子集
 ├── corpus-gen/             # Rust：引入 src/search/normalizer.rs 导出 s1 语料
 ├── data/                   # 生成物（已 gitignore，约 873 MB + Tantivy 索引）
@@ -73,6 +74,9 @@ python3 scripts/search-poc/db-modes/tantivy_n2.py --scale s2
 # 10. Tantivy 分片路由（按用户 / 用户+书库，不按书）
 python3 scripts/search-poc/db-modes/tantivy_shard.py --scale s2 --mode user
 python3 scripts/search-poc/db-modes/tantivy_shard.py --scale s2 --mode user-library
+
+# 11. ParadeDB pg_search（Tantivy + PostgreSQL 插件）
+python3 scripts/search-poc/db-modes/paradedb_validate.py --scale s2
 ```
 
 需要 Python 3、Docker、Rust/Cargo。镜像：
@@ -124,7 +128,7 @@ docker pull groonga/groonga:latest
 | s2 | tantivy | 418.4 s | 418.4 s | 428 MB peak / 512 MB | 全库 126 ms；单本 0.29 ms |
 | s2 | tantivy-n2 | **34.8 s** | 34.8 s | cgroup peak 512.0 MB / 512 MB | 全库 5.28 ms；单本 0.32 ms；书库 1.15 ms；集合 3.31 ms；10 并发全库 P95 493 ms |
 
-加载阶段所有后端都没有 OOM；但 `native` 在高频中文查询上会退化为全表扫描，`pgroonga` 的延迟随结果集增长明显，且 **512 MB 下全量结果 10 并发会 OOM**（`LIMIT 10000` 后 P95 仍约 4.3 s）。Tantivy 的 418 s / 350 MB 是“每书一个索引”的开销；N2 单索引为 34.8 s / 201.3 MB。Groonga 的加载峰值顶到 512 MB 上限，单线程查询仍快，但 10 并发 P95 约 1.50 s，详见 [`results-limited/groonga-512/VALIDATION.md`](results-limited/groonga-512/VALIDATION.md)。PGroonga 专项见 [`results-limited/pgroonga-512/VALIDATION.md`](results-limited/pgroonga-512/VALIDATION.md)，Tantivy N2 见 [`results-limited/tantivy-n2/VALIDATION.md`](results-limited/tantivy-n2/VALIDATION.md)。
+加载阶段所有后端都没有 OOM；但 `native` 在高频中文查询上会退化为全表扫描，`pgroonga` 的延迟随结果集增长明显，且 **512 MB 下全量结果 10 并发会 OOM**（`LIMIT 10000` 后 P95 仍约 4.3 s）。Tantivy 的 418 s / 350 MB 是“每书一个索引”的开销；N2 单索引为 34.8 s / 201.3 MB。Groonga 的加载峰值顶到 512 MB 上限，单线程查询仍快，但 10 并发 P95 约 1.50 s，详见 [`results-limited/groonga-512/VALIDATION.md`](results-limited/groonga-512/VALIDATION.md)。PGroonga 专项见 [`results-limited/pgroonga-512/VALIDATION.md`](results-limited/pgroonga-512/VALIDATION.md)，Tantivy N2 见 [`results-limited/tantivy-n2/VALIDATION.md`](results-limited/tantivy-n2/VALIDATION.md)，ParadeDB pg_search 见 [`results-limited/paradedb-512/VALIDATION.md`](results-limited/paradedb-512/VALIDATION.md)。
 
 ### Tantivy 分片路由（user / user-library）
 
@@ -203,7 +207,7 @@ docker rm -f pgrn-probe
 - 没有多用户 ACL、集合/标签范围、`content_version` 新旧并存、冷启动；这些应按 `73 §10` 的 `SearchConformanceTests` 另建测试。PGroonga/Groonga 的 ACL 与 10k 截断已在专项中模拟，Tantivy N2 的 ACL 未测。
 - s2 是合成数据，只用于规模和延迟对照，不代表真实书库分布。
 - 查询延迟口径：PG 用 `EXPLAIN (ANALYZE)` 的 Execution Time；Groonga 用响应头 `elapsed_time`（`cache=no`）；两者都不含网络与客户端解析。Groonga 的 `median_wall_ms` 另存于结果 JSONL。
-- 512 MB 结果在 `results-limited/`；Tantivy s2、Groonga s2、PGroonga s2 都在该约束下实测。Groonga 的 10k 截断、集合范围、增量/重建、TLS/ACL 见 `results-limited/groonga-512/VALIDATION.md`；PGroonga 的并发/截断/增量/SSL/ACL 见 `results-limited/pgroonga-512/VALIDATION.md`；Tantivy N2 见 `results-limited/tantivy-n2/VALIDATION.md`。
+- 512 MB 结果在 `results-limited/`；Tantivy s2、Groonga s2、PGroonga s2 都在该约束下实测。Groonga 的 10k 截断、集合范围、增量/重建、TLS/ACL 见 `results-limited/groonga-512/VALIDATION.md`；PGroonga 的并发/截断/增量/SSL/ACL 见 `results-limited/pgroonga-512/VALIDATION.md`；Tantivy N2 见 `results-limited/tantivy-n2/VALIDATION.md`；ParadeDB pg_search 见 `results-limited/paradedb-512/VALIDATION.md`（Tantivy+PG 插件，AGPL 仍排除）。
 - Tantivy 的并发 `bench` 只在 N2 单索引上重跑；每书一索引的 10 并发与 mmap 争用分析仍见 `历史/66`。
 - Tantivy N2 的 HTTP/TLS/鉴权/分页/健康检查、冷启动、双 generation、1M chunk、outbox 崩溃/重试/乱序、ACL 与删除竞态未做；全库 10 并发 P95 493 ms 的 CPU 归因与优化（Index Sorting + `TopDocs` + 步长 2 非重叠 2-gram）也尚未复测。
 - PGroonga 版本随镜像更新，`latest-alpine-16` 目前是 4.1.0；生产应固定 digest/tag。

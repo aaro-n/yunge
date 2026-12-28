@@ -62,7 +62,8 @@ CREATE TABLE annotations (
     
     -- 标注类型 + 样式
     annotation_type VARCHAR(20) NOT NULL,
-    color VARCHAR(9) DEFAULT '#FFFF00',       -- #RRGGBB 或 #RRGGBBAA
+    color VARCHAR(9) DEFAULT '#FFFF00',       -- 渲染快照：#RRGGBB 或 #RRGGBBAA
+    color_semantic VARCHAR(32),               -- 语义名：important/question/...（检索以此为准，见 30 §2.3）
     opacity REAL DEFAULT 0.3,
     motivation VARCHAR(20) NOT NULL,
 
@@ -86,7 +87,34 @@ CREATE INDEX idx_ann_doc_page ON annotations(document_id, page_num_from);  -- �
 CREATE INDEX idx_ann_user ON annotations(user_id);
 CREATE INDEX idx_ann_motivation ON annotations(motivation);
 CREATE INDEX idx_ann_selector_type ON annotations(selector_type);
+CREATE INDEX idx_ann_color_semantic ON annotations(user_id, color_semantic)
+    WHERE color_semantic IS NOT NULL AND is_deleted = false;
 ```
+
+### 2.1 调色板表 annotation_palettes
+
+> 颜色语义与检索的完整方案见 `70-标注与同步/30-标注渲染策略.md` §2.3。
+
+```sql
+CREATE TABLE annotation_palettes (
+    id          BIGSERIAL PRIMARY KEY,
+    user_id     BIGINT REFERENCES users(id) ON DELETE CASCADE, -- NULL = 全局预设
+    semantic    VARCHAR(32) NOT NULL,      -- important/question/vocabulary/...
+    label       TEXT NOT NULL,             -- 可重命名的显示名
+    hex         VARCHAR(9) NOT NULL,       -- #RRGGBB 或 #RRGGBBAA
+    sort_order  INTEGER NOT NULL DEFAULT 0,
+    is_enabled  BOOLEAN NOT NULL DEFAULT true,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (user_id, semantic)
+);
+
+-- PG 中 NULL 不参与 UNIQUE，全局预设需单独约束
+CREATE UNIQUE INDEX uq_palette_global_semantic
+    ON annotation_palettes(semantic) WHERE user_id IS NULL;
+```
+
+> 写入规则：服务端以 `color_semantic` 为准，同时把解析出的 `hex` 写入 `color`。渲染读 `color`，筛选/检索读 `color_semantic`。
 
 ---
 
@@ -134,6 +162,8 @@ CREATE INDEX idx_ann_selector_type ON annotations(selector_type);
 | `Annotation.canonical` | Option\<String\> | `metadata` JSONB | 跨系统去重 |
 | `Annotation.via` | Option\<String\> | `metadata` JSONB | 来源追溯 |
 | `Annotation.tags` | Vec\<String\> | `tags` TEXT[] | 用户自定义标签 |
+| 高亮语义名 | String | `color_semantic` | `important`/`question`…；检索以它为准 |
+| 高亮渲染色 | String | `color` | hex 渲染快照，不作为语义身份 |
 | `Annotation.contains_spoiler` | Option\<bool\> | `contains_spoiler` | 剧透标记 |
 | `Annotation.motivation` | AnnotationMotivation | `motivation` | 字符串 |
 | `Annotation.created` | String | `created_iso` | ISO 8601 |

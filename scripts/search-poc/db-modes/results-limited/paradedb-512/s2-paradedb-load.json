@@ -1,0 +1,23 @@
+{
+  "mode": "paradedb-pg-search",
+  "scale": "s2",
+  "image": "paradedb/paradedb:0.27.1-pg16",
+  "pg_search_version": "0.27.1",
+  "docs": 500,
+  "chunks": 100000,
+  "load_seconds": 13.31,
+  "columns_seconds": 8.83,
+  "index_seconds": 57.4,
+  "index_size": "338 MB",
+  "table_size": "825 MB",
+  "db_size": "872 MB",
+  "mem": {
+    "raw": "peak=536870912\n\ncurrent=529711104\n\nevents\nlow 0\nhigh 0\nmax 12344\noom 0\noom_kill 0\noom_group_kill 0",
+    "peak": 536870912,
+    "current": 529711104,
+    "oom": 0,
+    "oom_kill": 0,
+    "docker_stats": "182.8MiB / 512MiB"
+  },
+  "limit": true
+}

@@ -1,0 +1,11 @@
+{
+  "loaded_chunks": 200,
+  "baseline_hits": 76,
+  "after_delete_hits": 75,
+  "after_upsert_hits": 76,
+  "unique_hits": 1,
+  "after_final_delete_hits": 75,
+  "unique_after_delete_hits": 0,
+  "reindex_seconds": 0.23,
+  "after_rollback_hits": 75
+}

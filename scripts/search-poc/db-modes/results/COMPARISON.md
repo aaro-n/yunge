@@ -196,3 +196,24 @@
 > 分片：按用户 2 片总构建 29.6 s / 单分片峰值 233.7 MB / fan-out 4.79 ms；按用户+书库 6 片 27.8 s / 143.9 MB / 5.01 ms；均 18/18。这是每用户/每用户+书库目录形态；首版更推荐静态 hash N 片，尚未实测。详见 `results-limited/tantivy-shard/`。
 > Tantivy 493 ms 是 1 vCPU 算力问题，不是内存墙；Index Sorting + `TopDocs` + 步长 2 非重叠 2-gram 的优化尚未复测，不能当作已达标。
 
+## 14. 2026-12-01 补充：ParadeDB pg_search（Tantivy + PG 插件）
+
+镜像 `paradedb/paradedb:0.27.1-pg16`，PostgreSQL 16.16，`pg_search` 0.27.1；1 vCPU / 512 MB，s2 = 100,000 chunk。
+
+| 项 | 值 |
+| :-- | --: |
+| 语义 | **18/18** 精确 |
+| 构建 / 索引 | 57.4 s / 338 MB |
+| 表+索引 / DB | 825 MB / 872 MB |
+| 构建 cgroup peak / OOM | 512.0 MB / 0 |
+| 全库 / 单本 p50 | 94.21 / 1.81 ms |
+| 10 并发全量 P95 | 1895.03 ms |
+| 10 并发 10k P95 | 600.21 ms |
+| 10k 截断 | 返回 10000，误召回 0 |
+| 书库 / 集合 ms | 19.734 / 151.923 |
+| 增量小表 REINDEX | 0.23 s |
+| TLS 额外 P95 | 8.93 ms |
+| 许可 | **AGPL-3.0**（`55` D-21 仍排除） |
+
+> 结论：ParadeDB 证明 Tantivy + PG 插件可行，18/18 精确、无需独立搜索服务；但 10 并发全量 P95 1.895 s、10k 上限 600 ms，且 AGPL-3.0 与 D-21 冲突。详见 `历史/75` 与 `results-limited/paradedb-512/VALIDATION.md`。
+

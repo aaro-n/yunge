@@ -2,8 +2,9 @@
 
 > **更新日期**：2026-11-18
 >
-> **定位**：独立于服务端和阅读器客户端的纯 Rust CLI 工具。处理服务端不擅长的重型任务（OCR、扫描件、超大PDF、特殊语言EPUB、MOBI格式转换），输出标准 `.bookpkg` 压缩包上传到服务端。轻量 EPUB（CJK/空格语言 <50MB）服务端可直接处理（见 `03-技术架构.md`）。
-> **搜索/导入决策（2026-11-30，D-32 / `71`）**：客户端 CLI 负责提取、归一化、chunk、语言检测；输出 `chunks.jsonl` + `content.txt` + BagIt/Readium 包；服务端只校验/重算 `content_norm`/导入。默认 PG 原生 FTS；PGroonga 由用户安装并在后台选择；Tantivy/Groonga 是可选增强，MVP 不实现。本文早期 `.bookpkg` / segmenter 设计为历史，实施以 `71` 与 `60` v6 为准。
+> **定位**：客户端独立 Rust CLI `yunge-pack`；将 PDF/EPUB 转成版本化、后端中立的 BagIt + Readium 内容包，供 PG、独立搜索引擎和本地 SQLite 分别导入。
+> **当前内容权威（`55` D-33 / `72` v0.2）**：私有 S3 中的不可变内容包是规范提取内容源；PG 只管理 metadata/ACL/active version 并物化可重建的 `document_chunks` 投影。外部 Tantivy 通过 package-reference/认证导入 API 读取同一包，不从 PG 拉正文。包版本、manifest、S3 生命周期以 `72` 为准。
+> **历史声明**：本文早期 `.bookpkg` / tar.gz / resident daemon、服务端直接处理的设计均非当前 package contract；只可参考其流式解压和安全校验实现，不得据此实现格式或数据流。
 > **CLI 设计参考**：
 > - [filebrowser/filebrowser](https://github.com/filebrowser/filebrowser) `cmd/root.go` — Cobra 子命令 + Viper 配置的 Go 参考，可映射为 Rust `clap` + `config`
 > - [filebrowser/filebrowser](https://github.com/filebrowser/filebrowser) `http/tus_handlers.go` — TUS 断点续传上传，大文件导入的 RFC 参考
@@ -317,7 +318,7 @@ services:
 
 ---
 
-## 三、.bookpkg 压缩包格式
+## 三、旧 `.bookpkg` 压缩包格式（历史，不作当前实现依据）
 
 > **设计决策**：讨论过 tar.gz vs ZIP，最终选 tar.gz，理由见 §三-A。
 > `package.json` **必须放在 tar 归档的第一个文件位置**，服务端先读元数据再处理后续文件。

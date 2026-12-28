@@ -1,0 +1,55 @@
+{
+  "trunc": {
+    "query": "的",
+    "truth": 86798,
+    "total": 86798,
+    "limit": 10000,
+    "returned": 10000,
+    "truncated": true,
+    "false_pos_in_returned": 0,
+    "full_ms": 127.657,
+    "limit_ms": 18.737
+  },
+  "scope": {
+    "books10": {
+      "truth": 1712,
+      "got": 1712,
+      "missed": 0,
+      "false_pos": 0,
+      "recall": 1.0,
+      "precision": 1.0,
+      "exact": true,
+      "ms": 4.468
+    },
+    "library": {
+      "truth": 17298,
+      "got": 17298,
+      "missed": 0,
+      "false_pos": 0,
+      "recall": 1.0,
+      "precision": 1.0,
+      "exact": true,
+      "ms": 19.734
+    },
+    "collection": {
+      "truth": 12356,
+      "got": 12356,
+      "missed": 0,
+      "false_pos": 0,
+      "recall": 1.0,
+      "precision": 1.0,
+      "exact": true,
+      "ms": 151.923
+    }
+  },
+  "acl": {
+    "split_user": 0,
+    "unfiltered_hits": 86798,
+    "unfiltered_docs": 500,
+    "unfiltered_cross_user_docs": 250,
+    "user_a_hits": 43251,
+    "user_a_docs_hit": 250,
+    "user_a_cross_user_docs": 0,
+    "filtered_ms": 100.027
+  }
+}

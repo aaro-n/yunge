@@ -1,0 +1,7 @@
+# NORM-021 is the authoritative pin: `char::UNICODE_VERSION` must be 17.0.0.
+# CI uses Rust 1.96.1; local `stable` is currently 1.96.1. Using "stable"
+# avoids forcing a separate toolchain download, and any Unicode drift fails
+# NORM-021 (ADR-002).
+[toolchain]
+channel = "stable"
+components = ["rustfmt", "clippy"]

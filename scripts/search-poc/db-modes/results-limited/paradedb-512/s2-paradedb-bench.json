@@ -1,0 +1,98 @@
+{
+  "full": {
+    "cold": {
+      "concurrency": 10,
+      "seconds": 12,
+      "requests": 81,
+      "p50_ms": 1796.43,
+      "p95_ms": 2287.31,
+      "max_ms": 2381.61,
+      "tps": 6.094923,
+      "ssl": null,
+      "error": null
+    },
+    "warm": [
+      {
+        "concurrency": 1,
+        "seconds": 20,
+        "requests": 177,
+        "p50_ms": 114.72,
+        "p95_ms": 164.46,
+        "max_ms": 183.29,
+        "tps": 8.798119,
+        "ssl": null,
+        "error": null
+      },
+      {
+        "concurrency": 5,
+        "seconds": 20,
+        "requests": 112,
+        "p50_ms": 1011.85,
+        "p95_ms": 1193.57,
+        "max_ms": 1310.55,
+        "tps": 5.350873,
+        "ssl": null,
+        "error": null
+      },
+      {
+        "concurrency": 10,
+        "seconds": 20,
+        "requests": 134,
+        "p50_ms": 1695.41,
+        "p95_ms": 1895.03,
+        "max_ms": 1995.59,
+        "tps": 6.598786,
+        "ssl": null,
+        "error": null
+      }
+    ]
+  },
+  "limit10000": {
+    "cold": {
+      "concurrency": 10,
+      "seconds": 12,
+      "requests": 352,
+      "p50_ms": 305.93,
+      "p95_ms": 601.16,
+      "max_ms": 968.02,
+      "tps": 28.684532,
+      "ssl": null,
+      "error": null
+    },
+    "warm": [
+      {
+        "concurrency": 1,
+        "seconds": 20,
+        "requests": 1087,
+        "p50_ms": 20.04,
+        "p95_ms": 28.82,
+        "max_ms": 39.37,
+        "tps": 54.336951,
+        "ssl": null,
+        "error": null
+      },
+      {
+        "concurrency": 5,
+        "seconds": 20,
+        "requests": 558,
+        "p50_ms": 199.52,
+        "p95_ms": 286.02,
+        "max_ms": 296.72,
+        "tps": 27.720635,
+        "ssl": null,
+        "error": null
+      },
+      {
+        "concurrency": 10,
+        "seconds": 20,
+        "requests": 605,
+        "p50_ms": 307.91,
+        "p95_ms": 600.21,
+        "max_ms": 701.18,
+        "tps": 29.70571,
+        "ssl": null,
+        "error": null
+      }
+    ]
+  }
+}

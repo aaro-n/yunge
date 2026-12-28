@@ -1,0 +1,36 @@
+[package]
+name = "tantivy-search"
+version = "0.0.0"
+edition = "2021"
+rust-version = "1.91"
+publish = false
+
+[dependencies]
+# Locked by blueprints/01 §1 and blueprints/03 §1. Do not bump without an
+# index-format and 512 MiB compatibility assessment.
+tantivy = "0.27.0"
+
+# Pinned to Unicode 17.0.0 to match Rust 1.96.1's char::UNICODE_VERSION.
+# Do not bump without ADR-002, a normalizer version bump, and an index rebuild.
+# 0.1.26 uses Unicode 18.0.0 and would mix data versions.
+unicode-normalization = "=0.1.25"
+
+# S1-C service shell (ADR-009). Framework choices are measured in the ADR;
+# business endpoints remain S2 and are gated by the S1 kill-gate.
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "tracing"] }
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal"] }
+tower-http = { version = "0.7", features = ["trace"] }
+clap = { version = "4", features = ["derive", "env"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "1"
+thiserror = "2"
+problem_details = { version = "0.11", features = ["axum", "json"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+
+[dev-dependencies]
+proptest = "1.6"
+sha2 = "0.10"
+http-body-util = "0.1"
+tower = { version = "0.5", features = ["util"] }

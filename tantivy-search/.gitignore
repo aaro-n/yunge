@@ -1,0 +1,11 @@
+/target
+
+# Vendored upstream source is a read-only reference, never a build input.
+# Only the provenance README is tracked.
+/reference-projects/*
+!/reference-projects/README.md
+
+# Ad-hoc AI-suggested clones. Read-only scratch space, never committed.
+# Promote a repo into reference-projects/ with pinned tag/commit + provenance
+# before citing it; do not cite a main-branch snapshot as a standard.
+/rust-search-reference/*

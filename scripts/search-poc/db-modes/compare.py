@@ -207,6 +207,48 @@ def special_appendix():
     ]
 
 
+def paradedb_appendix():
+    """2026-12-01 补充：ParadeDB pg_search（Tantivy + PG 插件）。"""
+    base = run.HERE / "results-limited" / "paradedb-512"
+    load_p = base / "s2-paradedb-load.json"
+    if not load_p.exists():
+        return []
+    load = json.loads(load_p.read_text(encoding="utf-8"))
+    records = json.loads((base / "s2-paradedb-records.json").read_text(encoding="utf-8"))
+    bench = json.loads((base / "s2-paradedb-bench.json").read_text(encoding="utf-8"))
+    scoped = json.loads((base / "s2-paradedb-scope.json").read_text(encoding="utf-8"))
+    inc = json.loads((base / "s2-paradedb-inc.json").read_text(encoding="utf-8"))
+    tls = json.loads((base / "s2-paradedb-tls.json").read_text(encoding="utf-8"))
+    exact = sum(1 for r in records if r["exact"])
+    p50 = run.median([r["median_ms"] for r in records])
+    single = run.median([r["scope"]["median_ms"] for r in records])
+    full10 = next(b for b in bench["full"]["warm"] if b["concurrency"] == 10)
+    limit10 = next(b for b in bench["limit10000"]["warm"] if b["concurrency"] == 10)
+    return [
+        "## 14. 2026-12-01 补充：ParadeDB pg_search（Tantivy + PG 插件）",
+        "",
+        f"镜像 `{load['image']}`，PostgreSQL 16.16，`pg_search` {load['pg_search_version']}；1 vCPU / 512 MB，s2 = 100,000 chunk。",
+        "",
+        "| 项 | 值 |",
+        "| :-- | --: |",
+        f"| 语义 | **{exact}/{len(records)}** 精确 |",
+        f"| 构建 / 索引 | {load['index_seconds']} s / {load['index_size']} |",
+        f"| 表+索引 / DB | {load['table_size']} / {load['db_size']} |",
+        f"| 构建 cgroup peak / OOM | {(load['mem'].get('peak') or 0) / 1024 / 1024:.1f} MB / {load['mem'].get('oom_kill')} |",
+        f"| 全库 / 单本 p50 | {p50} / {single} ms |",
+        f"| 10 并发全量 P95 | {full10['p95_ms']} ms |",
+        f"| 10 并发 10k P95 | {limit10['p95_ms']} ms |",
+        f"| 10k 截断 | 返回 {scoped['trunc']['returned']}，误召回 {scoped['trunc']['false_pos_in_returned']} |",
+        f"| 书库 / 集合 ms | {scoped['scope']['library']['ms']} / {scoped['scope']['collection']['ms']} |",
+        f"| 增量小表 REINDEX | {inc['reindex_seconds']} s |",
+        f"| TLS 额外 P95 | {tls['overhead_p95_ms']} ms |",
+        "| 许可 | **AGPL-3.0**（`55` D-21 仍排除） |",
+        "",
+        "> 结论：ParadeDB 证明 Tantivy + PG 插件可行，18/18 精确、无需独立搜索服务；但 10 并发全量 P95 1.895 s、10k 上限 600 ms，且 AGPL-3.0 与 D-21 冲突。详见 `历史/75` 与 `results-limited/paradedb-512/VALIDATION.md`。",
+        "",
+    ]
+
+
 def main():
     data = {scale: load_scale(scale) for scale in SCALES}
     s2 = data["s2"]
@@ -323,6 +365,7 @@ def main():
         "",
         *special_appendix(),
         "",
+        *paradedb_appendix(),
     ]
     out = run.RESULTS / "COMPARISON.md"
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")

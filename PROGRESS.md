@@ -1,6 +1,6 @@
 # 🏗️ 云阁 Yunge — 开发进度
 
-> 更新时间: 2026-11-30
+> 更新时间: 2026-12-02
 > 历史计划参考: `blueprints/00-总览/52-MVP最小可运行计划.md`（未按当前代码状态重排，不是当前执行清单）
 > **架构唯一事实源**: `blueprints/10-架构/55-全局架构收敛决议.md`（与其余蓝图冲突时以此为准）
 > 状态口径：此文记录代码已实现项；蓝图的“完成”只代表设计材料，不代表功能交付。
@@ -17,6 +17,8 @@
 
 > 新增代码、迁移脚本、查询与测试**一律按 PG 写**，不再新增 SQLite 分支。
 > 迁移完成前，任何“已完成 PG”的表述都是不准确的。
+>
+> **内容包（`55` D-33，设计已定、代码未实现）**：私有 S3 中不可变版本化内容包是规范提取内容源；PG 管 metadata/ACL/active version，`document_chunks` 是可重建查询投影。Tantivy/本地 SQLite 将从同一包独立导入；outbox 只传 package ref/version/checksum，不传正文。
 
 ---
 
@@ -137,11 +139,12 @@
 - [x] **S-D**：分页改 `offset/limit`，取消 keyset、`search_generation` 与 HMAC 游标
 - [x] **R2-02**：staging 内容版本 + 分批写入（≤100 条且 ≤1 MiB/批）+ 短事务切换；`import_jobs` 增 `staging_content_version` / `written_chunks` / `total_chunks` / `content_sha256`
 - [x] `60` 升 **v7**；`04` 当前搜索 baseline 同步三模式、`active_content_version`、staging 字段
-- [ ] **P0：PG baseline 迁移** — 新 `001`–`005`（users/documents/document_chunks/search 索引/seed），SQLite 数据全部丢弃
+- [ ] **P0：PG baseline 迁移** — 新 `001`–`006`（users/documents/content_packages/document_chunks/import/search indexes/seed，最终拆分按 `55 §7`），SQLite 数据全部丢弃
 - [ ] `document_chunks`：`content_nfc` + `content_norm` 双列、`content_tsv` 生成列、`search_backend`/`ts_config`、`locator JSONB`；`chunk_id` 统一 `i64`；`char_start/end` 半开 + CHECK
 - [ ] `documents`：`title_norm`/`author_norm`、`search_analyzer_version`/`analyzer_fingerprint`、`content_updated_at`、`active_content_version`
-- [ ] 客户端 CLI 包：BagIt + Readium（provisional）、`chunks.jsonl`、`content.txt`、`pack_id`、大文件 S3 暂存
-- [ ] 服务端导入：staging 分批写入 + 短事务切换；版本/checksum/chunk 不变量校验、`content_norm` 重算、`import_state` 状态机；Web 直传返回 `400 cli_package_required`
+- [ ] 客户端 CLI 生成版本化中立内容包：BagIt + Readium、`content.txt`、`chunks.jsonl`、pipeline versions/checksums；私有 S3 immutable 保存，原始大文件单独暂存
+- [ ] PG 导入器校验包并重算 `content_norm`，分批写入 staging `document_chunks` projection；短事务绑定 package ref / `active_content_version` 并写 package-reference outbox；Web 直传返回 `400 cli_package_required`
+- [ ] 外部 Tantivy connector 只消费 package ref，按授权从 S3/包 API 导入并回报 task；禁止从 PG 批量同步正文。客户端 SQLite 从同一包导入；这三条链路当前均未实现
 - [ ] 索引迁移：实例 `desired_mode` / `active_mode` / `migration_state` + 单书 `index_state`；逐书验证后切换（无 supplement）
 - [ ] 原生 FTS：按 `ts_config` 分组、`plainto_tsquery`（关键词 AND）、GIN、`documents` 驱动 + `LATERAL` 每书取 1 chunk
 - [ ] 分页：`offset/limit`（默认 20、上限 50、`offset` ≤10,000）、`has_more` / `next_offset`、`partial_reasons` / `failed_count`（S-D）
@@ -186,7 +189,7 @@
 | 步骤 | 内容 |
 |------|------|
 | 1 | `Cargo.toml` 的 `sqlx` feature `sqlite` → `postgres`；新增 `docker-compose.yml`（PG 16） |
-| 2 | 建立全新 PG baseline `001`–`005`（users / documents / document_chunks / search 索引 / seed）；SQLite 数据全部丢弃，不迁移 |
+| 2 | 建立全新 PG baseline `001`–`006`（users / documents / content_packages / document_chunks / import+outbox / search 索引 / seed）；SQLite 数据全部丢弃，不迁移 |
 | 3 | `src/db/mod.rs` 换 `PgPoolOptions`；`AppState.db` 类型改 `PgPool` |
 | 4 | 仓储 `sqlite_*_repo.rs` → `pg_*_repo.rs`；`?` → `$n`；`last_insert_rowid()` → `RETURNING id` |
 | 5 | 测试改 `testcontainers-rs`；CI 加 `postgres:16` 服务 |

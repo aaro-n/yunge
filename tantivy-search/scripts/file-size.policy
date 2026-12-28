@@ -1,0 +1,6 @@
+# Single-file size thresholds. This file is the only source of numbers.
+# Counting matches `wc -l`: newline bytes, including comments and blank lines.
+warn_source_lines=400
+max_source_lines=800
+warn_test_lines=600
+max_test_lines=1200

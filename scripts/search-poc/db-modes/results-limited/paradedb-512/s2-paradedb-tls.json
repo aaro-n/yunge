@@ -1,0 +1,36 @@
+{
+  "ssl": "on",
+  "auth_ok": true,
+  "auth_bad_rejected": true,
+  "plain": {
+    "concurrency": 1,
+    "seconds": 10,
+    "requests": 82,
+    "p50_ms": 127.27,
+    "p95_ms": 163.59,
+    "max_ms": 190.07,
+    "tps": 8.130181,
+    "ssl": "disable",
+    "error": null
+  },
+  "tls": {
+    "concurrency": 1,
+    "seconds": 10,
+    "requests": 79,
+    "p50_ms": 126.69,
+    "p95_ms": 172.52,
+    "max_ms": 175.06,
+    "tps": 7.78976,
+    "ssl": "require",
+    "error": null
+  },
+  "overhead_p95_ms": 8.93,
+  "mem": {
+    "raw": "peak=139808768\n\ncurrent=133054464\n\nevents\nlow 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0",
+    "peak": 139808768,
+    "current": 133054464,
+    "oom": 0,
+    "oom_kill": 0,
+    "docker_stats": "124MiB / 512MiB"
+  }
+}

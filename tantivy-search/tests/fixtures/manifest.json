@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "profile_id": "book-substring-v1",
+  "normalizer_version": "nfc-v1",
+  "unicode_data_version": null,
+  "status": "pending",
+  "approval": {
+    "approved_by": "project maintainer",
+    "approved_at": "2026-12-02",
+    "scope": "One-time extraction of the 207 normalizer vectors and the query corpus as static data only. No source-project Rust code, crate dependency, database access or runtime dependency is permitted. Extraction is performed outside this directory and must record sha256 and count per file.",
+    "decided_in": "blueprints/06 §2 D1"
+  },
+  "files": {
+    "normalizer/vectors.jsonl": {
+      "present": false,
+      "sha256": null,
+      "count": null
+    },
+    "query/corpus.jsonl": {
+      "present": false,
+      "sha256": null,
+      "count": null
+    }
+  }
+}

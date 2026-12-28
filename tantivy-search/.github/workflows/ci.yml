@@ -1,0 +1,55 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # Scaffold self-checks. These must stay green.
+  harness:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          # ADR-002 pins the semantic toolchain to Unicode 17.0.0.
+          toolchain: 1.96.1
+          components: rustfmt, clippy
+      - name: File size
+        run: sh scripts/check-file-size.sh
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Harness self-checks
+        run: cargo test --test oracle_selfcheck --test chunker_selfcheck --test corpus_determinism
+
+  # MSRV is compile-only. Unicode semantics require the pinned 1.96.1
+  # toolchain (ADR-002); NORM-021 is intentionally not run here.
+  msrv:
+    runs-on: ubuntu-latest
+    env:
+      RUSTUP_TOOLCHAIN: 1.91.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.91.0
+      - name: Check
+        run: cargo check --all-targets --locked
+
+  # Expected red until D1 fixture extraction and S1-A implementation land.
+  # This job is the visible blocker; it is intentionally not a merge gate yet.
+  blocked-contracts:
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.96.1
+      - name: Contract tests (expected red)
+        run: cargo test --test fixture_gate --test norm_contract --test tok_positions

@@ -80,8 +80,10 @@
                     ┌─────────────────────────────┐
                     │   documents                 │  文档管理
                     ├─────────────────────────────┤
-                    │ POST /api/v1/documents/upload │ 文档上传
-                    │ GET  /files/*               │  文件代理（→ S3 签名 URL）
+                    │ POST /api/v1/documents/imports/presign │ 内容包预签名上传
+                    │ POST /api/v1/documents/imports/{job_id}/complete │ 校验并提交导入
+                    │ GET  /api/v1/import-jobs/{id} │ 导入任务状态
+                    │ GET  /files/*               │ 文件代理（→ S3 签名 URL）
                     └─────────────────────────────┘
 
                     ┌─────────────────────────────┐
@@ -714,9 +716,22 @@ Flutter 客户端可创建全类型。Web 端可创建文本型标注，图形�
 
 ## 📤 6. 文档上传（扩展）
 
-> 🔴 **2026-11-30 起**：未经过 CLI 处理的文件当前禁止上传。`POST /api/v1/documents/upload`、`presign-upload` 与 `confirm` 的原始文件路径返回 `400 cli_package_required`；只接受 CLI 生成的 BagIt + Readium 包。以下内容为历史设计，保留作将来恢复时的参考。
+> 🔴 **当前上传契约（`55` D-33 / `72` v0.2；设计未实现）**：原始 PDF/EPUB Web 直传返回 `400 cli_package_required`。只接受 `yunge-pack` 生成、带 manifest/checksum 的 BagIt + Readium 内容包；S3 对象不可变，PG 导入后写入 package reference 和活动内容版本。旧的 `upload` / `presign-upload` / `confirm` 原文件流程仅作历史参考。
 
-> **上传资源建议（早期 512MB 草案）**：若 API 容器/主机资源受限，较大文件宜采用 S3 客户端直传；小文件 multipart 阈值应按实际部署压测确定。不要将 512MB 固定假定为 Rust 独占内存。
+### 版本化内容包上传（拟定 API）
+
+| Method / path | 作用 | 约束 |
+| :-- | :-- | :-- |
+| `POST /api/v1/documents/imports/presign` | 创建 `import_jobs`、登记 `pack_id`/size/package SHA-256，返回短期 S3 staging URL | 认证后 owner 由 token 决定；不接受客户端指定最终 object key |
+| `PUT <presigned-url>` | CLI 将内容包直接上传 S3 staging | URL 短期、单对象、私有桶；上限 64 MiB；checksum 必须匹配 |
+| `POST /api/v1/documents/imports/{job_id}/complete` | 触发包校验、PG projection 导入和活动版本提交 | 幂等；校验失败保留旧 active version |
+| `GET /api/v1/import-jobs/{id}` | 查询导入阶段与错误 | `pending → verifying → importing_projection → ready/failed` |
+
+提交成功后，PG 在短事务切换 `active_content_version` 并写 package-reference outbox（只含 package key/checksum/version，不含正文）。应用侧 connector 用该引用通知独立 Tantivy 导入同一内容包；引擎不连 PG。客户端可按授权下载相同 package 构建 SQLite FTS。详见 `72` / `73` / `55` D-33。
+
+### 历史原始文件上传草案（不实施）
+
+> 以下 `presign-upload` / `confirm` / 原始文件 multipart 流程已由上方 D-33 内容包导入 API 取代，只作历史参考。
 >
 > ```
 > POST /api/v1/documents/presign-upload → 返回 S3 预签名 PUT URL（7天有效，排雷十二已修正）
