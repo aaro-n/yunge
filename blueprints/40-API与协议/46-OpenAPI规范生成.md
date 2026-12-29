@@ -1,12 +1,16 @@
 # OpenAPI 规范生成 — utoipa + Axum + Swagger UI
 
 > **定位**：用 `utoipa` 自动从 Axum handler 生成 OpenAPI 3.x 规范，让第三方开发者通过 Swagger UI / Redoc 直接浏览和测试 API.
+> **P0 / P1 边界（`55` D-44/D-48）**：P0 契约保留 `/api/v1` REST + OpenAPI（认证/书库/上传/进度/书签/最小高亮）；W3C Annotation/W3C 完整批注、搜索、同步增量等标位 P1/P2，不作为本期验收。
+> **错误体口径（`55` D-41）**：全站唯一 `application/problem+json`（RFC 9457：`type/title/status/detail`，可选 `instance`）；旧 `ErrorResponse { error, message }` 已废弃。
+> **认证口径（`55` D-04）**：JWT HS256（24h）+ P1 API Key；Bearer 为 JWT，不是 Session Token。
+> **目录口径（`55` D-45/`79`）**：下文 `src/openapi/`、`src/handler/` 为旧分层示例；实际以 `src/base/` + `src/features/` 为准。
 > **设计原则**：**注解驱动**，不手写 YAML/JSON。每新增一个 handler，只在上面加 `#[utoipa::path]` 宏即可。
 > **参考基准**：
 > - [utoipa](https://github.com/juhaku/utoipa) — Rust OpenAPI 生成库，`utoipa/src/` 核心宏 + `utoipa-axum/` Axum 绑定
 > - [OAI/OpenAPI-Specification](https://github.com/OAI/OpenAPI-Specification) `versions/3.1.0.md` — OpenAPI 3.1 规范全文
 > - [tokio-rs/axum](https://github.com/tokio-rs/axum) `examples/` — Axum 官方 utoipa 集成示例
-> **更新日期**：2026-07-14
+> **更新日期**：2026-12-29（RFC 9457 + JWT + P0/P1 边界）
 
 ---
 
@@ -126,15 +130,15 @@ struct SecurityAddon;
 impl Modify for SecurityAddon {
     fn modify(&self, openapi: &mut utoipa::openapi::OpenApi) {
         if let Some(components) = openapi.components.as_mut() {
-            // Bearer Token（Session Token）
+            // Bearer Token（JWT HS256 24h，D-04）
             components.add_security_scheme(
                 "bearer_auth",
                 SecurityScheme::Http(
                     utoipa::openapi::security::Http::new(
                         utoipa::openapi::security::HttpAuthScheme::Bearer,
                     )
-                    .with_bearer_format("Session Token")
-                    .with_description(Some("通过 POST /api/v1/auth/login 获取")),
+                    .with_bearer_format("JWT")
+                    .with_description(Some("通过 POST /api/v1/auth/login 获取的 JWT（HS256，24h）")),
                 ),
             );
 
@@ -176,13 +180,15 @@ impl Modify for SecurityAddon {
         (url = "https://your-server.com", description = "生产环境"),
     ),
     tags(
-        (name = "auth", description = "认证：注册 / 登录 / 登出 / API Key 管理"),
-        (name = "documents", description = "文档：上传 / 列表 / 详情 / 封面"),
-        (name = "annotations", description = "标注：高亮 / 注释 / 书签（W3C Web Annotation）"),
-        (name = "progression", description = "阅读进度（OPDS Progression 草案）"),
-        (name = "search", description = "计划中的正文全文搜索 API；按 `55` D-37 三模式（`native` 默认 / `pgroonga_full` 可选 / `external` 推迟），随 `60` v7.3 契约推进，当前未实现"),
-        (name = "sync", description = "增量同步：标注的 Pull / Push"),
-        (name = "opds", description = "OPDS 1.2 / 2.0 标准协议"),
+        (name = "auth", description = "认证：注册 / 登录 / 登出 / me / 密码（JWT）；API Key 管理为 P1"),
+        (name = "documents", description = "文档：上传原始 PDF / 列表 / 详情 / 删除"),
+        (name = "highlights", description = "P0 最小高亮（9 字段契约，04 §4A）"),
+        (name = "bookmarks", description = "P0 独立书签表"),
+        (name = "annotations", description = "P1/P2：W3C Web Annotation（完整批注）"),
+        (name = "progression", description = "阅读进度（P0 REST）"),
+        (name = "search", description = "P1/P2：正文搜索 API；P0 不实现"),
+        (name = "sync", description = "P1/P2：增量同步 Pull / Push；P0 只做在线 REST"),
+        (name = "opds", description = "P1/P2：OPDS 1.2 / 2.0"),
     ),
     modifiers(&SecurityAddon),
     // 列出所有 handler 路径（每个 handler 上也有 #[utoipa::path]）
@@ -245,33 +251,45 @@ pub struct LoginRequest {
 
 #[derive(Debug, Serialize, ToSchema)]
 pub struct LoginResponse {
-    pub token: String,
+    pub token: String, // JWT HS256，24h
     pub user: UserInfo,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
 pub struct UserInfo {
-    pub id: i32,
+    pub id: i64,
     #[schema(example = "alice")]
     pub username: String,
     #[schema(example = "Alice")]
     pub display_name: Option<String>,
-    #[schema(example = "user")]
-    pub role: String,
 }
 
+// ===== 错误响应（RFC 9457 Problem Details，全站唯一错误体） =====
+
 #[derive(Debug, Serialize, ToSchema)]
-pub struct ErrorResponse {
-    pub error: String,
-    pub message: String,
+pub struct ProblemDetails {
+    /// 错误类型 URI
+    #[serde(rename = "type")]
+    #[schema(example = "https://yunge.example/problems/invalid-credentials")]
+    pub problem_type: String,
+    /// 人类可读标题
+    #[schema(example = "认证失败")]
+    pub title: String,
+    /// HTTP 状态码
+    #[schema(example = 401)]
+    pub status: u16,
+    /// 具体错误详情（5xx 脱敏）
+    pub detail: String,
+    /// 出错请求路径（可选）
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub instance: Option<String>,
 }
 
 // ===== Handler（带 utoipa 注解） =====
 
 /// 用户登录
 ///
-/// 使用邮箱和密码登录，返回 Session Token。
-/// Token 有效期 7 天，每次请求自动续期。
+/// 使用邮箱/用户名和密码登录，返回 JWT（HS256，24h）。
 #[utoipa::path(
     post,
     path = "/api/v1/auth/login",
@@ -279,8 +297,14 @@ pub struct ErrorResponse {
     request_body = LoginRequest,
     responses(
         (status = 200, description = "登录成功", body = LoginResponse),
-        (status = 401, description = "邮箱或密码错误", body = ErrorResponse,
-         example = json!({"error": "invalid_credentials", "message": "邮箱或密码错误"})),
+        (status = 401, description = "邮箱或密码错误", body = ProblemDetails,
+         content_type = "application/problem+json",
+         example = json!({
+             "type": "https://yunge.example/problems/invalid-credentials",
+             "title": "认证失败",
+             "status": 401,
+             "detail": "邮箱或密码错误"
+         })),
     ),
 )]
 pub async fn login(
@@ -299,7 +323,8 @@ pub async fn login(
     security(("bearer_auth" = [])),  // 强制 Bearer 认证
     responses(
         (status = 200, description = "当前用户信息", body = UserInfo),
-        (status = 401, description = "未登录", body = ErrorResponse),
+        (status = 401, description = "未登录", body = ProblemDetails,
+         content_type = "application/problem+json"),
     ),
 )]
 pub async fn me(
@@ -472,8 +497,8 @@ axum::serve(listener, app).await?;
     ),
     responses(
         (status = 200, description = "成功", body = ResponseType),
-        (status = 404, description = "未找到", body = ErrorResponse),
-        (status = 401, description = "未登录", body = ErrorResponse),
+        (status = 404, description = "未找到", body = ProblemDetails, content_type = "application/problem+json"),
+        (status = 401, description = "未登录", body = ProblemDetails, content_type = "application/problem+json"),
     ),
     security(("bearer_auth" = [])),      // 需要认证
 )]

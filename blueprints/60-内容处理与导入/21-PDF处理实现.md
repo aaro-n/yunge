@@ -1,25 +1,35 @@
-# PDF 处理实现 — 原文提取 + 并发保护
+# PDF 处理实现 — 原文提取 + 并发保护（P1 提取设计；P0 只上传原始 PDF）
 
-> 🔴 **2026-12-29 口径修正（`55` D-27/D-32/D-33）**：PDF/EPUB **提取与归一化在客户端 CLI（`yunge-cli`）完成**，服务端只校验内容包并导入，不在应用节点解析原文件；Web 直传未处理文件当前禁止（`400 cli_package_required`）。**本文正文已按此改写**：提取库选型（§九）、并发=1、panic 隔离、内存预算等细节均属 CLI 实现；服务端侧只有「校验内容包 → 导入 PG 投影」。
+> 🔴 **2026-12-29 口径修正（`55` D-27/D-32/D-44/D-50）**：
+> - **P0（春节）只上传原始 PDF**：`yunge-cli upload` / Windows 客户端把原文件投递到 `inbox/`，服务端 `CopyObject` + SHA-256 + 写 PG 元数据；**不解析 PDF、不提取文本、不生成内容包**。服务端接受原始 PDF 上传，不再以“未处理文件禁止”阻断 P0。
+> - **P1 才做提取**：PDF/EPUB 提取与归一化在客户端 CLI（`yunge-cli pack`）完成，服务端只校验内容包并导入，不在应用节点解析原文件。内容包格式以 `72` 为准。
+> - **本文正文是 P1 客户端提取设计**：提取库选型（§九）、并发=1、panic 隔离、内存预算等细节适用 CLI 提取进程；P0 服务端侧只做原文件存储与元数据。
 >
-> **更新日期**：2026-11-29（2026-12-29 按 `55` D-27/D-43 改 CLI 口径）
+> **更新日期**：2026-12-29（按 `55` D-27/D-43/D-50 分层）
 >
-> **定位**：本文 = **客户端 CLI（`yunge-cli`）的 PDF 提取处理**：纯文字提取 + 页级定位，不提取坐标，不渲染，不修改源文件。服务端不解析原 PDF，只校验内容包并导入。
-> **搜索决策（`55` D-37 / `60` v7.3）**：提取文本写入 PG `document_chunks.content_nfc`。实例级三模式 `native`（默认）/ `pgroonga_full`（用户自装 PGroonga 可选）/ `external`（第三方搜索推迟）。PG 保持 metadata、ACL 与活动版本权威；正文搜索实现随 `60` 契约推进，MVP 不承诺离线正文搜索。
-> **内存预算**：≤ 60MB / 次（Rust 应用 512MB 总量的 ~12%，**同时只允许 1 个 PDF 处理任务**）
+> **定位**：本文 = **P1 客户端 CLI（`yunge-cli pack`）的 PDF 提取处理**：纯文字提取 + 页级定位，不提取坐标，不渲染，不修改源文件。服务端不解析原 PDF，只校验内容包并导入（P1）。
+> **搜索决策（`55` D-37 / `60` v7.3）**：提取文本写入 PG `document_chunks.content_nfc`。实例级三模式 `native`（默认）/ `pgroonga_full`（用户自装 PGroonga 可选）/ `external`（第三方搜索推迟）。PG 保持 metadata、ACL 与活动版本权威；正文搜索与内容包均不进入春节 P0。
+> **内存预算（P1 CLI 提取）**：≤ 60MB / 次（提取进程并发=1；服务端不运行提取）。
 > **参考基准**：
-> - [mozilla/pdf.js](https://github.com/mozilla/pdf.js) `src/display/api.js` — PDF 渲染标准，服务端需提供 `Range` 请求支持按需加载
+> - [mozilla/pdf.js](https://github.com/mozilla/pdf.js) `src/display/api.js` — PDF 渲染标准，客户端需 `Range` 请求按需加载
 > - [xournalpp/xournalpp](https://github.com/xournalpp/xournalpp) `src/core/control/` — PDF 手写批注参考（`.xopp` 格式可选导入）
 > - [gmarinojr/pdfjs-express](https://github.com/gmarinojr/pdfjs-express) — 商业 PDF.js 封装，添加批注/表单/数字签名
 > - 库选型对比见本文 §九；参考实现见 `53-技术吸收与溯源指南.md` #9, #34-35
 >
-> **资源提醒**（`55` §9.2 N-2）：PDF 解析会产生明显峰值内存，**并发上限 1**（信号量），超出排队或 `429`。应用节点 1 vCPU / 512 MB 为整机独占预算，上传硬上限 **50 MiB**。
+> **资源提醒**：PDF 解析会产生明显峰值内存，**提取并发上限 1**（CLI 侧）。注意区分三个上限：应用节点处理上限（**50 MiB**，`55` D-23）、P1 内容包上限（**64 MiB**，`55` D-32）、原文件上传/客户端节点上限（不得把二者混成同一个阈值）。P0 原文件上传不经过 PDF 解析，不受提取 50 MiB 限制。
 
 ---
 
-## 一、处理范围（按 `55` D-27/D-43：提取在 CLI，服务端只导入）
+## 一、处理范围（P0 原文件上传；P1 提取在 CLI，服务端只导入）
 
-### CLI 做（`yunge-cli`，用户本机执行）
+### P0（春节）：服务端与 CLI 都不解析
+
+| 角色 | 操作 |
+|------|------|
+| `yunge-cli upload` / Windows 客户端 | 上传原始 PDF 到 `inbox/{drop_id}/original.pdf` |
+| 服务端 | `CopyObject` + 流式 SHA-256 → `raw/documents/{sha256}/original.pdf`；写 `documents` 元数据；不解析 PDF |
+
+### P1：CLI 做（`yunge-cli pack`，用户本机执行）
 
 | 操作 | 使用 crate | 内存 |
 |------|-----------|------|
@@ -28,19 +38,19 @@
 | 归一化 + chunk + 语言检测，生成内容包（D-33） | CLI 自身模块 | 待压测 |
 | 上传内容包 → S3 暂存/校验 → PG 投影 | 上传协议（`07`/`72`） | — |
 
-### 服务端做（只校验与导入）
+### P1 服务端做（只校验与导入内容包）
 
 | 操作 | 说明 |
 |------|------|
-| 校验内容包 manifest/checksum/chunk 不变量 | `55` D-33 / `72` v0.2 |
+| 校验内容包 publication/checksum/chunk 不变量 | `55` D-33 / `72` v0.2 |
 | 物化 PG `document_chunks` 投影、绑定 package ref、切换 `active_content_version` | `55` D-33 |
-| 未处理原文件直传 | 返回 `400 cli_package_required`，不解析原文件 |
+| 未处理原文件 | **P0 允许作为原始 PDF 上传并存储；P1 若需搜索则另由 CLI 生成内容包**，服务端仍不解析原文件 |
 
 ### 服务端不做（`55` D-27 硬约束：不得绕过 package contract 解析原文件）
 
 | 操作 | 原因 |
 |------|------|
-| PDF 解析 / 文本提取 | 已下放 CLI，服务端不重复解析 |
+| PDF 解析 / 文本提取 | 服务端永远不解析；P1 下放 CLI |
 | PDF 渲染 | 客户端处理：Web 用 PDF.js；Windows 用 pdfrx + PDFium（`55` D-43） |
 | 高亮坐标计算 | 客户端计算 |
 | 标注叠加显示 | 客户端 SVG/Flutter 渲染 |
@@ -273,9 +283,10 @@ async fn handle_upload(file: MultipartFile, pool: &PgPool) -> Result<Response, A
 
 ### 3.3 文件大小限制
 
-- 应用节点上传硬上限：**50 MiB**（`55` D-23 N-1；512 MB 节点）
-- **搜索导入内容包上限：64 MiB**（`55` D-32 / `71` S-15），超大原文件走 S3 暂存，不经过应用节点中转
-- 未处理原文件 Web 直传当前禁止（`400 cli_package_required`）；一律先经 `yunge-cli` 处理为内容包
+- 原文件上传上限：按客户端节点/部署预算定义，**不得与 P1 提取用应用节点 50 MiB 上限混用**（`55` D-23）。
+- P1 CLI 提取/打包的应用节点处理上限：**50 MiB**（`55` D-23 N-1）；仅适用于 P1 内容包导入链路。
+- **搜索导入内容包上限：64 MiB**（`55` D-32 / `71` S-15），超大原文件走 S3 暂存，不经过应用节点中转。
+- P0 原始 PDF 上传不经过解析（`55` D-50）；P1 需正文搜索时再由 `yunge-cli pack` 生成内容包。
 
 ### 3.4 封面像素限制
 
@@ -348,7 +359,7 @@ mod tests {
 
 ```
 ┌─────────────────────────────────────┐
-│      yunge-cli（用户本机）           │
+│   yunge-cli pack（P1；用户本机）     │
 │                                     │
 │  PDF → pdf-extract 提取纯文本        │
 │      → 归一化 + chunk（D-33）        │
@@ -356,15 +367,15 @@ mod tests {
 └─────────────────────────────────────┘
 
 ┌─────────────────────────────────────┐
-│         服务端（Rust）               │
-│  校验内容包 manifest/checksum/chunk  │
+│       服务端（Rust，P1 导入）        │
+│  校验内容包 publication/checksum/chunk│
 │  → 物化 PG document_chunks 投影      │
 │  → 绑定 package ref / active version │
 └─────────────────────────────────────┘
 
 ┌─────────────────────────────────────┐
 │       客户端（Web / Windows）        │
-│  Web：PDF.js 渲染与文本选择          │
+│  Web：PDF.js 渲染与文本选择（P1）     │
 │  Windows：pdfrx + PDFium（`55` D-43）│
 │  用户选择高亮 → 计算坐标 → 存服务端  │
 │  SVG / Flutter 叠加层渲染高亮        │

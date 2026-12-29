@@ -1,11 +1,11 @@
 # Web Annotation 验证方案
 
-> **定位**：在 Rust 后端实现 W3C Web Annotation 数据模型验证。
+> **定位**：在 Rust 后端实现 W3C Web Annotation 数据模型验证（**P1/P2 设计，不进春节 P0**）。P0 只做 `04` §4A 9 字段高亮最小契约；W3C 完整选择器/JSON-LD 验证待 Windows 实测后再评估。
 > **参考基准**：
 > - [W3C Web Annotation 规范](https://github.com/w3c/web-annotation) `model/wd/index.html`
 > - [validate-web-annotation](https://github.com/snvfk1n/validate-web-annotation) Node.js 实现
 > - [Hypothesis Client](https://github.com/hypothesis/client) 6 种 Selector 生产级实现
-> **更新日期**：2026-07-15
+> **更新日期**：2026-12-29（标 P1/P2）
 
 ---
 

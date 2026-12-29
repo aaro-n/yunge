@@ -1,16 +1,55 @@
-# book-import CLI 命令设计 — clap 子命令 + 错误码 + 退出语义
+# yunge-cli 命令设计 — clap 子命令 + 错误码 + 退出语义
 
-> **定位**：把 `14-导入CLI工具.md` 的"功能描述"落地为可执行的 `clap` 子命令树。
+> **定位**：把 `14-导入CLI工具.md` 的“功能描述”落地为可执行的 `clap` 子命令树。
+> **更新日期**：2026-12-29（`55` D-47/D-50 二批收敛）
+> **权威口径**：客户端二进制统一 **`yunge-cli`**（服务端二进制 `yunge`）；`book-import`、`yunge-pack`、`.bookpkg` 均为历史名/历史格式。
+> **P0 / P1 边界（D-47）**：
+> - **P0（春节）**：`login`、`upload`（只传原始 PDF）、`config`、`doctor`；认证为 JWT（服务端登录换 token）。
+> - **P1**：`pack`（生成 `72` BagIt ZIP 内容包）、`ingest`/`enrich` 等再扩展；不提前实现。
+> **通用 CLI 约定（clig.dev / clap 通用做法）**：单一短二进制名 + 子命令；stdout 只输出数据/结果，stderr 输出日志/进度；`--json` 机器可读；`--help/--version` 全局可用；错误非零退出并写 stderr；不得静默降级。
 > **设计原则**：所有错误都用 `thiserror` + `ExitCode`，退出码 0/1/2/130 标准化。
-> **参考基准**：[fd](https://github.com/sharkdp/fd) / [ripgrep](https://github.com/BurntSushi/ripgrep) / [git](https://github.com/git/git) / [cargo](https://github.com/rust-lang/cargo) 的 CLI 设计风格。
-> **更新日期**：2026-11-18
-> **搜索职责更新（2026-11-30，D-32 / `71`）**：CLI 负责提取、归一化、chunk 与语言检测，输出 `chunks.jsonl` + `content.txt` + BagIt/Readium 包；服务端只校验/重算/导入。默认原生 FTS；PGroonga 用户可选；Tantivy/Groonga 是可选增强，MVP 不实现。包格式与命令以 `71` 与 `60` v6 为准。
+> **参考基准**：[clig.dev](https://clig.dev/)、[fd](https://github.com/sharkdp/fd) / [ripgrep](https://github.com/BurntSushi/ripgrep) / [git](https://github.com/git/git) / [cargo](https://github.com/rust-lang/cargo) 的 CLI 设计风格。
 
 ---
 
-## 一、命令树总览
+## 〇、P0 现行命令树（D-47，春节 P0）
 
+```text
+yunge-cli
+├── login        登录服务端并保存 JWT（交互式或参数）
+├── upload       上传原始 PDF 到服务端 inbox/（不提取、不打包）
+│   └── <file.pdf>...   --json（可选）
+├── config       配置管理（show/path/set）
+└── doctor       检查配置、令牌、服务端连通性
 ```
+
+| 属性 | P0 约定 |
+|------|---------|
+| 包名/二进制 | `yunge-cli`（服务端 `yunge`） |
+| 上传对象 | **仅原始 PDF**；不做提取/chunk/OCR/内容包（P1） |
+| 网络协议 | `POST /api/v1/auth/login`、`/api/v1/documents` 上传取预签名 URL、写 `inbox/{drop_id}/original.pdf`、commit 归档（`16` S-4） |
+| 错误输出 | stderr 输出 RFC 9457 风格错误（`type/title/status/detail`）；退出码非零 |
+| 成功输出 | 默认人类可读；`--json` 输出 JSON（含 document_id、sha256、状态） |
+| 禁止 | 不静默本地缓存/重试伪装成功；不写除 `inbox/` 外的 S3 路径 |
+
+### P1 未来扩展（不在 P0 验收）
+
+```text
+yunge-cli
+├── pack         提取 PDF/EPUB → `72` BagIt ZIP 内容包（含 data/publication.json）
+├── inspect      查看文件/内容包元数据
+└── validate     校验内容包完整性
+```
+
+> `yunge-cli ingest` / `enrich` 是更晚的演进方向（见 `14` 尾部）；重打包不改主包，不重提 PDF。
+
+---
+
+## 一、历史命令树总览（`book-import`，已废弃；不得作为 P0 实现依据）
+
+> ⚠️ **以下 §二及后续章节为旧 `book-import` / `.bookpkg` 设计**：仅供历史参考与实现细节借鉴。现行 CLI 命令与职责以本文件 §〇与 `14` §零为准；旧 `.bookpkg`、拆页、`reupload`、TUS 上传不进入 P0。
+
+```text
 book-import
 ├── process     处理单本书（PDF/EPUB/MOBI/扫描件）
 ├── batch       批量处理目录
@@ -709,7 +748,9 @@ $ book-import server delete 42
 
 ---
 
-## 十、与现有文档的关系
+## 十三、与现有文档的关系（历史口径；现行目录见 `79`）
+
+> ⚠️ 下表中的 `06`/Workspace/独立 crate 已过时（D-45：单 crate `src/base/` + `src/features/`）；`yunge-cli` 作为单一客户端 CLI 目录按 `79` 组织。
 
 | 文档 | 关系 | 备注 |
 |------|------|------|
