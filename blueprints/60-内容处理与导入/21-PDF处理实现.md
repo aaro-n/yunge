@@ -1,13 +1,13 @@
 # PDF 处理实现 — 原文提取 + 并发保护（P1 提取设计；P0 只上传原始 PDF）
 
 > 🔴 **2026-12-29 口径修正（`55` D-27/D-32/D-44/D-50）**：
-> - **P0（春节）只上传原始 PDF**：`yunge-cli upload` / Windows 客户端把原文件投递到 `inbox/`，服务端 `CopyObject` + SHA-256 + 写 PG 元数据；**不解析 PDF、不提取文本、不生成内容包**。服务端接受原始 PDF 上传，不再以“未处理文件禁止”阻断 P0。
-> - **P1 才做提取**：PDF/EPUB 提取与归一化在客户端 CLI（`yunge-cli pack`）完成，服务端只校验内容包并导入，不在应用节点解析原文件。内容包格式以 `72` 为准。
+> - **P0（春节）只上传原始 PDF**：`yunge upload` / Windows 客户端把原文件投递到 `inbox/`，服务端 `CopyObject` + SHA-256 + 写 PG 元数据；**不解析 PDF、不提取文本、不生成内容包**。服务端接受原始 PDF 上传，不再以“未处理文件禁止”阻断 P0。
+> - **P1 才做提取**：PDF/EPUB 提取与归一化在客户端 CLI（`yunge pack`）完成，服务端只校验内容包并导入，不在应用节点解析原文件。内容包格式以 `72` 为准。
 > - **本文正文是 P1 客户端提取设计**：提取库选型（§九）、并发=1、panic 隔离、内存预算等细节适用 CLI 提取进程；P0 服务端侧只做原文件存储与元数据。
 >
 > **更新日期**：2026-12-29（按 `55` D-27/D-43/D-50 分层）
 >
-> **定位**：本文 = **P1 客户端 CLI（`yunge-cli pack`）的 PDF 提取处理**：纯文字提取 + 页级定位，不提取坐标，不渲染，不修改源文件。服务端不解析原 PDF，只校验内容包并导入（P1）。
+> **定位**：本文 = **P1 客户端 CLI（`yunge pack`）的 PDF 提取处理**：纯文字提取 + 页级定位，不提取坐标，不渲染，不修改源文件。服务端不解析原 PDF，只校验内容包并导入（P1）。
 > **搜索决策（`55` D-37 / `60` v7.3）**：提取文本写入 PG `document_chunks.content_nfc`。实例级三模式 `native`（默认）/ `pgroonga_full`（用户自装 PGroonga 可选）/ `external`（第三方搜索推迟）。PG 保持 metadata、ACL 与活动版本权威；正文搜索与内容包均不进入春节 P0。
 > **内存预算（P1 CLI 提取）**：≤ 60MB / 次（提取进程并发=1；服务端不运行提取）。
 > **参考基准**：
@@ -26,10 +26,10 @@
 
 | 角色 | 操作 |
 |------|------|
-| `yunge-cli upload` / Windows 客户端 | 上传原始 PDF 到 `inbox/{drop_id}/original.pdf` |
+| `yunge upload` / Windows 客户端 | 上传原始 PDF 到 `inbox/{drop_id}/original.pdf` |
 | 服务端 | `CopyObject` + 流式 SHA-256 → `raw/documents/{sha256}/original.pdf`；写 `documents` 元数据；不解析 PDF |
 
-### P1：CLI 做（`yunge-cli pack`，用户本机执行）
+### P1：CLI 做（`yunge pack`，用户本机执行）
 
 | 操作 | 使用 crate | 内存 |
 |------|-----------|------|
@@ -61,7 +61,7 @@
 
 ### 2.0 ⚠️ PDF 解析 Panic 防护（排雷三十七回应）
 
-> **问题**：`pdf-extract` 等第三方 PDF 库遇到畸形/损坏 PDF 时可能直接 `panic!`。如果 `panic = "abort"`，整个进程 SIGABRT 暴毙——现在这里是 `yunge-cli` 本地提取进程崩溃。服务端不再运行提取，其导入侧由内容包校验承担防线（解压防路径穿越/压缩炸弹，`55` D-27）。
+> **问题**：`pdf-extract` 等第三方 PDF 库遇到畸形/损坏 PDF 时可能直接 `panic!`。如果 `panic = "abort"`，整个进程 SIGABRT 暴毙——现在这里是 `yunge` 本地提取进程崩溃。服务端不再运行提取，其导入侧由内容包校验承担防线（解压防路径穿越/压缩炸弹，`55` D-27）。
 
 ```rust
 // 所有 pdf-extract 调用必须包裹在 catch_unwind 中
@@ -133,7 +133,7 @@ pub struct PageContent {
 
 ## 三、内存与性能
 
-> **2026-12-29 口径**：提取已下放 `yunge-cli`（D-27）。本节的内存预算、并发=1、panic 隔离与封面像素上限适用于 CLI 进程；服务端导入侧只做 ≤64 MiB 内容包校验与 PG 物化，并发受 PG 池 5 与内存硬预算（`55` §9）约束。3.2b 的「服务端上传去重」是历史实现草图，去重始终以 PG hash 唯一键为准，不依赖应用内存 set。
+> **2026-12-29 口径**：提取已下放 `yunge`（D-27）。本节的内存预算、并发=1、panic 隔离与封面像素上限适用于 CLI 进程；服务端导入侧只做 ≤64 MiB 内容包校验与 PG 物化，并发受 PG 池 5 与内存硬预算（`55` §9）约束。3.2b 的「服务端上传去重」是历史实现草图，去重始终以 PG hash 唯一键为准，不依赖应用内存 set。
 
 ### 3.1 内存预算
 
@@ -286,7 +286,7 @@ async fn handle_upload(file: MultipartFile, pool: &PgPool) -> Result<Response, A
 - 原文件上传上限：按客户端节点/部署预算定义，**不得与 P1 提取用应用节点 50 MiB 上限混用**（`55` D-23）。
 - P1 CLI 提取/打包的应用节点处理上限：**50 MiB**（`55` D-23 N-1）；仅适用于 P1 内容包导入链路。
 - **搜索导入内容包上限：64 MiB**（`55` D-32 / `71` S-15），超大原文件走 S3 暂存，不经过应用节点中转。
-- P0 原始 PDF 上传不经过解析（`55` D-50）；P1 需正文搜索时再由 `yunge-cli pack` 生成内容包。
+- P0 原始 PDF 上传不经过解析（`55` D-50）；P1 需正文搜索时再由 `yunge pack` 生成内容包。
 
 ### 3.4 封面像素限制
 
@@ -359,7 +359,7 @@ mod tests {
 
 ```
 ┌─────────────────────────────────────┐
-│   yunge-cli pack（P1；用户本机）     │
+│   yunge pack（P1；用户本机）     │
 │                                     │
 │  PDF → pdf-extract 提取纯文本        │
 │      → 归一化 + chunk（D-33）        │
@@ -388,7 +388,7 @@ mod tests {
 
 ### 6.1 CLI 提取与客户端选择文本不一致
 
-**风险**：客户端（Web PDF.js / Windows pdfrx）选择文本与 `yunge-cli` 里 `pdf-extract` 提取的文本，在**顺序、空格和换行符**上可能存在细微差异。这会影响 `TextQuoteSelector`（基于文本内容的高亮）的可靠性。
+**风险**：客户端（Web PDF.js / Windows pdfrx）选择文本与 `yunge` 里 `pdf-extract` 提取的文本，在**顺序、空格和换行符**上可能存在细微差异。这会影响 `TextQuoteSelector`（基于文本内容的高亮）的可靠性。
 
 **应对策略**：
 
@@ -410,7 +410,7 @@ mod tests {
 
 2.  **未来演进 (Phase 2)：OCR 预处理（不在服务端）**
     *   扫描版 PDF 由**用户自行用 OCR 工具处理**（或 CLI 后续提供 OCR 前置步骤），产成含文字层的 PDF 或直接产出 OCR 文本。
-    *   OCR 文本经 `yunge-cli` 提取/归一化/chunk 后随内容包上传；服务端不运行 OCR（`55` D-27：服务端不解析原文件，OCR 负担在原文件侧）。
+    *   OCR 文本经 `yunge` 提取/归一化/chunk 后随内容包上传；服务端不运行 OCR（`55` D-27：服务端不解析原文件，OCR 负担在原文件侧）。
 
 ---
 
@@ -438,7 +438,7 @@ pub fn safe_process_pdf(
 
 | 文档 | 使用本模块 | 备注 |
 |------|-----------|------|
-| `03-技术架构.md` | 处理能力边界表 ↔ `process_pdf` 返回 `PdfType::Scanned`（`process_pdf` 现由 `yunge-cli` 执行） | |
+| `03-技术架构.md` | 处理能力边界表 ↔ `process_pdf` 返回 `PdfType::Scanned`（`process_pdf` 现由 `yunge` 执行） | |
 | `04-数据库设计.md` | `process_pdf` → 保存原文和页定位；搜索索引 schema 待后端选型 | |
 | `06-Rust项目结构.md` | 代码放入 `src/pdf/extract.rs` | — |
 | `51-模块化切割方案.md` | pdf/ 模块权威归属 | 纯函数模块，只依赖 util |

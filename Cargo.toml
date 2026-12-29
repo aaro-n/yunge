@@ -6,6 +6,13 @@ rust-version = "1.91"
 authors = ["Book Server Team"]
 description = "云阁 Yunge — Rust/Axum + React PWA"
 license = "MIT OR Apache-2.0"
+# 单 crate 多 binary，名称显式声明：yunge-server = 服务端，yunge = 客户端 CLI（短别名 yg）。
+# 关掉自动发现，避免 src/main.rs 被额外推断成名为 yunge 的二进制（55 D-47/D-53）。
+autobins = false
+
+[[bin]]
+name = "yunge-server"
+path = "src/main.rs"
 
 [profile.release]
 opt-level = 3
@@ -27,7 +34,6 @@ tokio-util = { version = "0.7", features = ["io"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "fs", "io-util"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-config = "0.15"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
 tracing-error = "0.2"
@@ -45,7 +51,7 @@ unicode-normalization = "0.1"
 
 # ===== 阶段 3: 认证 =====
 uuid = { version = "1", features = ["v4", "serde"] }
-bcrypt = "0.19"
+argon2 = "0.6"
 jsonwebtoken = "9"
 dotenvy = "0.15"
 

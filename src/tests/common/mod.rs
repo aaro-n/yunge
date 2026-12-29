@@ -34,10 +34,14 @@ pub async fn setup_test_app() -> (Router, SqlitePool) {
         .await
         .expect("run migrations");
 
-    let mut config = AppConfig::from_env();
+    let mut config = AppConfig::from_env().expect("load config");
     config.data_dir = temp_data_dir().to_string_lossy().into_owned();
+    // 测试用低 Argon2id 参数，避免拖慢集成测试；生产默认见 55 D-51
+    config.argon2.memory_kib = 4 * 1024;
+    config.argon2.iterations = 1;
+    config.argon2.parallelism = 1;
 
-    let state = build_state(config, pool.clone(), 4); // cost=4 加速
+    let state = build_state(config, pool.clone());
     (build_api_router(state), pool)
 }
 

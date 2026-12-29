@@ -1,11 +1,13 @@
-# 导入 CLI 工具 — 独立 Rust 命令行工具 `yunge-cli`
+# 导入 CLI 工具 — Rust 命令行工具 `yunge`（短别名 `yg`）
 
-> **更新日期**：2026-12-29（`55` D-47/D-50 二批收敛）
+> **更新日期**：2026-12-29（`55` D-47/D-50 二批收敛；同日 D-53 定物理落位；命名最终口径：服务端 `yunge-server`，CLI `yunge` / `yg`）
 >
-> **定位**：客户端独立 Rust CLI **`yunge-cli`**（服务端二进制为 `yunge`）。`yunge-pack`、`book-import`、`.bookpkg` 均为历史名/历史格式，不得再用作现行 CLI 名称或包名。
+> **定位**：客户端 Rust CLI **`yunge`**（短别名 **`yg`**，`yunge -v` / `yg -v` 同一程序；服务端二进制为 **`yunge-server`**）。`yunge-cli`、`yunge-pack`、`book-import`、`.bookpkg` 均为历史名/历史格式，不得再用作现行 CLI 名称或包名。
+> **物理落位（D-53）**：**单 Cargo 包多 binary**：服务端 `src/main.rs`（二进制 `yunge-server`），CLI `src/bin/yunge.rs`（二进制 `yunge`，短别名 `yg`）；**不拆 Workspace，不新增独立 crate**。CLI 通过 HTTP API 与服务端交互，尽量不共享服务端内部模块；若未来依赖显著膨胀或需要独立发布，按 ADR 再评估拆 crate。P0 客户端配置（`~/.config/yunge/config.toml`）独立于服务端环境变量契约（`48` / `55` D-52）。
+> **客户端环境变量别名**：CLI 的 `YUNGE_*` 变量（如 `YUNGE_TOKEN`、`YUNGE_SERVER_URL`）同样兼容短别名 `YG_*`（`YG_TOKEN`、`YG_SERVER_URL`）；同一后缀同时设置且值不同 → 报错退出。
 > **P0 / P1 边界（`55` D-47/D-50）**：
-> - **P0（春节）**：`yunge-cli login`、`config`、`upload <file.pdf>`、`doctor`。**只上传原始 PDF** 到服务端 `inbox/`（服务端 `CopyObject` + SHA-256 后转 `raw/documents/{sha256}/original.pdf`，见 `16` S-4）。不提取、不打包、不在服务端解析。
-> - **P1（以后）**：`yunge-cli pack` 将 PDF/EPUB 提取并生成版本化 BagIt + Readium 内容包，供 PG、独立搜索引擎和本地 SQLite 分别导入；内容包格式/文件名以 `72` 为唯一来源。
+> - **P0（春节）**：`yunge login`、`config`、`upload <file.pdf>`、`doctor`。**只上传原始 PDF** 到服务端 `inbox/`（服务端 `CopyObject` + SHA-256 后转 `raw/documents/{sha256}/original.pdf`，见 `16` S-4）。不提取、不打包、不在服务端解析。
+> - **P1（以后）**：`yunge pack` 将 PDF/EPUB 提取并生成版本化 BagIt + Readium 内容包，供 PG、独立搜索引擎和本地 SQLite 分别导入；内容包格式/文件名以 `72` 为唯一来源。
 > **当前内容权威（`55` D-33/D-50 / `72` v0.2）**：私有 S3 中的不可变内容包是 P1 规范提取内容源；PG 只管理 metadata/ACL/active version 并物化可重建的 `document_chunks` 投影。外部 Tantivy 通过 package-reference/认证导入 API 读取同一包，不从 PG 拉正文。包版本、publication、S3 生命周期以 `72` 为准。
 > **历史声明**：本文早期 `.bookpkg` / tar.gz / resident daemon、服务端直接处理、`yunge-pack` 的设计均非当前实现；只可参考其流式解压和安全校验实现，不得据此实现格式或数据流。
 > **CLI 设计参考**（通用做法：单一短二进制名 + 子命令，stdout 数据/stderr 日志，`--json`）：
@@ -19,7 +21,7 @@
 ## 零、P0 命令与职责（现行）
 
 ```text
-yunge-cli
+yunge
 ├── login          登录并保存访问令牌（JWT）
 ├── config         配置服务端地址/配置路径（show/path）
 ├── upload         上传原始 PDF 到服务端 inbox/（单个/多个文件）
@@ -46,7 +48,7 @@ yunge-cli
 | **安全隔离** | 导入工具跑在用户电脑上，服务端不暴露重型处理能力 |
 | **单一提取路径** | `55` D-27：服务端不解析原文件，提取只在 CLI 一处，避免两套实现漂移 |
 
-> **2026-12-29 口径（`55` D-27/D-32）**：早期「服务端高性能时也能解析 PDF/EPUB、CLI 只兜底」的设想已被排除——提取/归一化/chunk/语言检测统一在 `yunge-cli`，服务端不得绕过 package contract 解析原文件。排除理由：① 应用节点 1 vCPU/512 MB 预算无法承担解析峰值（D-23）；② 单一提取路径避免服务端/CLI 两套实现产生版本漂移；③ 服务端只做校验/导入，二进制不携带 PDF/EPUB 解析依赖。
+> **2026-12-29 口径（`55` D-27/D-32）**：早期「服务端高性能时也能解析 PDF/EPUB、CLI 只兜底」的设想已被排除——提取/归一化/chunk/语言检测统一在 `yunge`，服务端不得绕过 package contract 解析原文件。排除理由：① 应用节点 1 vCPU/512 MB 预算无法承担解析峰值（D-23）；② 单一提取路径避免服务端/CLI 两套实现产生版本漂移；③ 服务端只做校验/导入，二进制不携带 PDF/EPUB 解析依赖。
 
 **三者的唯一联系（P1 内容包）**：BagIt ZIP 内容包格式（`72` v0.2）；P0 只传原始 PDF。
 
@@ -54,11 +56,11 @@ yunge-cli
 
 ## 二、处理能力（P0 仅原始上传；P1 提取）
 
-> 🔴 **P0 口径（D-47/D-50）**：P0 的 `yunge-cli` **不做 PDF/EPUB 提取与打包**，只上传原始 PDF。下述提取/归一化/chunk/OCR 能力均为 **P1 设计**；P0 服务端不解析原文件，只存储原文件与 PG 元数据。
+> 🔴 **P0 口径（D-47/D-50）**：P0 的 `yunge` **不做 PDF/EPUB 提取与打包**，只上传原始 PDF。下述提取/归一化/chunk/OCR 能力均为 **P1 设计**；P0 服务端不解析原文件，只存储原文件与 PG 元数据。
 
 ### 提取职责（P1；`55` D-27/D-32：全部由 CLI 承担，服务端不解析原文件）
 
-早期「服务端在能力范围内也解析 PDF/EPUB、CLI 只兜底」的分工已被 `55` D-27 废除：**P1 所有提取/归一化/chunk/语言检测都在 `yunge-cli` 完成**，服务端只校验内容包并导入。下表为 P1 目标能力：
+早期「服务端在能力范围内也解析 PDF/EPUB、CLI 只兜底」的分工已被 `55` D-27 废除：**P1 所有提取/归一化/chunk/语言检测都在 `yunge` 完成**，服务端只校验内容包并导入。下表为 P1 目标能力：
 
 | 场景 | 服务端 (Rust应用 1vCPU+512MB) | CLI | 说明 |
 |------|:---:|:---:|------|
@@ -74,7 +76,7 @@ yunge-cli
 
 | 能力 | 说明 |
 |------|------|
-|（P0）上传原始 PDF | `yunge-cli upload` 投递 `inbox/`，服务端归档校验 |
+|（P0）上传原始 PDF | `yunge upload` 投递 `inbox/`，服务端归档校验 |
 |（P1）OCR 扫描件 | Tesseract OCR，支持多语言包 |
 | EPUB 解析 | 解压 + 提取 XHTML + 目录 + 封面 |
 | MOBI 解析 | 格式转换为 EPUB 后再处理 |
@@ -92,7 +94,7 @@ yunge-cli
 
 > **状态校正**：本节及“resident daemon”续节是废弃的应用层 Jieba 历史方案，不属于当前实现。在线搜索按 `55` D-37 三模式（`native` 默认 / `pgroonga_full` 可选 / `external` 推迟）。CLI 只提取/打包，不生成在线 tokens。离线搜索若纳入范围，另行决策。
 
-> **前提澄清（历史口径，已被 `55` D-27 废除）**：以下「服务端 in-process 处理 pdf-extract」的设想不再成立——现行：服务端**不解析原文件**，只校验/导入内容包；提取全部在 `yunge-cli`。服务端也永远不唤起 CLI 作为子进程。
+> **前提澄清（历史口径，已被 `55` D-27 废除）**：以下「服务端 in-process 处理 pdf-extract」的设想不再成立——现行：服务端**不解析原文件**，只校验/导入内容包；提取全部在 `yunge`。服务端也永远不唤起 CLI 作为子进程。
 
 服务端的 jieba-rs 加载有两种策略，由 `BOOK_IMPORT_MODE` 环境变量控制：
 
@@ -584,7 +586,7 @@ CLI 的目标是**处理任何语言**。策略自动检测，用户无需手动
 
 ## 四、配置
 
-### 配置文件 `~/.config/yunge-cli/config.toml`（当前配置不含在线搜索分词器）
+### 配置文件 `~/.config/yunge/config.toml`（当前配置不含在线搜索分词器）
 
 > P0 只使用 `[server]`（`url`/令牌）；`[ocr]`/`[pages]`/`[processing]`/`[output]` 为 P1 提取设计的配置。旧路径 `~/.config/book-import/config.toml` 为历史名。
 
@@ -657,7 +659,7 @@ export YUNGE_CONCURRENCY=4                  # P1 默认并发数
 
 ## 五、命令行使用（历史 `book-import` 示例；P0 现行命令见 §零）
 
-> ⚠️ **历史示例**：以下为旧 `book-import` / `.bookpkg` / 拆页渲染用法，不作为 P0 命令依据。P0 仅 `yunge-cli login/config/upload/doctor`（见 §零）；P1 提取/打包命令见 `33` §一。
+> ⚠️ **历史示例**：以下为旧 `book-import` / `.bookpkg` / 拆页渲染用法，不作为 P0 命令依据。P0 仅 `yunge login/config/upload/doctor`（见 §零）；P1 提取/打包命令见 `33` §一。
 
 ```bash
 # [历史] 基本用法
@@ -762,7 +764,7 @@ book-import/                    # 独立 Git 仓库
 
 ## 2026-12 追加：CLI 演变结论（12 月讨论，存档 `99-归档/2026-12-29-春节前集中讨论/D`）
 
-1. **命令形态演进**：`yunge-cli ingest`（一次性确定性产包，$0，无 AI）与 `yunge-cli enrich`（可选增强：词典/统计/AI；重跑只覆盖 `suggest.tsv`/`expansions.jsonl`/`publication.json`，**不重提 PDF、不改主包、用户高亮永不失效**）解耦。这些均为 **P1 演进方向**；P0 只 `login/config/upload/doctor`（D-47）。当前 `book-import` 命令树（`33`）升级时向此形态靠拢，包契约仍以 `72` 为准。
+1. **命令形态演进**：`yunge ingest`（一次性确定性产包，$0，无 AI）与 `yunge enrich`（可选增强：词典/统计/AI；重跑只覆盖 `suggest.tsv`/`expansions.jsonl`/`publication.json`，**不重提 PDF、不改主包、用户高亮永不失效**）解耦。这些均为 **P1 演进方向**；P0 只 `login/config/upload/doctor`（D-47）。当前 `book-import` 命令树（`33`）升级时向此形态靠拢，包契约仍以 `72` 为准。
 2. **六阶段流水线**：① 校验与指纹（魔数/加密/SHA-256，区分文字版与扫描件）→ ② 版面提取清洗 + 严格 NFC（抓 TOC/标题/题注，去页眉页脚，修双栏序与跨行断词）→ ③ 逻辑分块（每块 2,000–4,000 字符）→ ④ 确定性切词产 `body_tokens` 与 chunk 内偏移 → ⑤ 单书词表分层增强（词典/标题加权/统计/可选 AI）→ ⑥ 打包与校验（偏移合法性、≤64 MiB、manifest）。
 3. **产物清单（P1；与 `72` 统一）**：内容包为单个 BagIt ZIP，包内以 `data/publication.json` 为元数据入口（不是 `manifest.json`），加 `content.txt`/`chunks.jsonl`；旧 `documents.jsonl`/`terms.jsonl`/`suggest.tsv`/`vocab.txt` 为历史草案。源 PDF 与 `.cache/` 不入包。
 4. **探针隔离规则（春节准备期）**：技术探针放独立 `spike/` 目录或临时分支，不进正式代码、不混入主干 PR；通过后先评估再迁入，不再需要的清理掉。

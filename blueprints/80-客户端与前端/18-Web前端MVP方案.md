@@ -66,7 +66,7 @@ React 19 + TypeScript 5.7
 ├── SSE: @microsoft/fetch-event-source（支持 JWT Header 的 SSE）★
 │     📖 来源：[Azure/fetch-event-source](https://github.com/Azure/fetch-event-source)
 │     `src/index.ts` — `fetchEventSource(url, { headers, signal, onmessage })`
-├── 拖拽上传: react-dropzone（零样式，仅 hooks；P1 内容包流程只收 `yunge-cli` 内容包；P0 原始 PDF 上传走 Windows/CLI）
+├── 拖拽上传: react-dropzone（零样式，仅 hooks；P1 内容包流程只收 `yunge` 内容包；P0 原始 PDF 上传走 Windows/CLI）
 ├── 表单: react-hook-form + zod
 └── 搜索：当前仅元数据搜索；正文搜索提交原始查询，由服务端按三模式处理（`native` 默认 / `pgroonga_full` 可选 / `external` 推迟，`55` D-37）。客户端不承担在线分词；正文搜索实现随 `60` v7.3 契约推进
 ```
@@ -1075,7 +1075,7 @@ tower-http = { version = "0.6", features = ["fs"] }
 | PDF 阅读器 | ReaderPage（预览图 + react-pdf 替换） |
 | 简单搜索 | SearchPage（原始查询；当前仅元数据搜索） |
 | 书详情 | BookDetailPage |
-| 文件上传 | LibraryPage 上传按钮（P1；内容包只收 `yunge-cli` 产物；P0 原始 PDF 由 Windows/CLI 上传） |
+| 文件上传 | LibraryPage 上传按钮（P1；内容包只收 `yunge` 产物；P0 原始 PDF 由 Windows/CLI 上传） |
 
 ### Phase 2（1 周）
 

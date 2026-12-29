@@ -2,7 +2,7 @@
 
 > 🔴 **现行口径（2026-12-29，`55` D-45/D-46）**：
 > - **单 crate**（不采用 Workspace 多 crate / 多二进制 crate）；根 `Cargo.toml` 与 `Cargo.lock` 受保护，任何依赖变更须维护者批准。
-> - 服务端二进制 **`yunge`**；客户端 CLI **`yunge-cli`**；`book-server`/`book-import` 为历史名。
+> - 服务端二进制 **`yunge-server`**；客户端 CLI **`yunge`**（短别名 `yg`）；`book-server`/`book-import`/`yunge-cli` 为历史名。
 > - 数据库 **PostgreSQL 19**（SQL 兼容 PG16+ 子集；`sqlx` 目标 `0.9` + `postgres` feature）；**P0 不引入 Redis/Tantivy/Jieba**；Axum 目标 `0.8`（D-42 单独任务升级，升级前新代码仍按 0.7 语法）。
 > - **本文是历史依赖调研/拼装草案，不是可直接复制的当前 Cargo.toml**：服务端 infra/CLI 子 crate 旧示例仍包含 Workspace、Jieba、Redis 依赖，仅供历史对照，不应复制；最终依赖以根 `Cargo.toml` 与 `79` 为准。
 > **更新日期**：2026-12-29（单 crate + PG19 口径）；原 2026-11-19

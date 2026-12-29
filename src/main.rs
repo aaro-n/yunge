@@ -51,14 +51,14 @@ pub struct AppState {
 }
 
 /// 组装 AppState（生产与集成测试共用，避免路由/依赖漂移）
-pub fn build_state(config: AppConfig, pool: SqlitePool, bcrypt_cost: u32) -> AppState {
+pub fn build_state(config: AppConfig, pool: SqlitePool) -> AppState {
     let user_repo: Arc<dyn UserRepo> = Arc::new(SqliteUserRepo::new(pool.clone()));
     let book_repo: Arc<dyn BookRepo> = Arc::new(SqliteBookRepo::new(pool.clone()));
 
     let auth_service = Arc::new(AuthService::new(
         user_repo.clone(),
         config.jwt_secret.clone(),
-        bcrypt_cost,
+        config.argon2,
     ));
     let book_service = Arc::new(BookService::new(book_repo.clone()));
 
@@ -124,18 +124,17 @@ async fn main() -> color_eyre::Result<()> {
     tracing_subscriber::registry()
         .with(
             tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "yunge=info,tower_http=info".into()),
+                .unwrap_or_else(|_| "yunge_server=info,tower_http=info".into()),
         )
         .with(tracing_subscriber::fmt::layer())
         .with(tracing_error::ErrorLayer::default())
         .init();
 
-    let config = AppConfig::from_env();
+    let config = AppConfig::from_env()?;
     let addr = format!("0.0.0.0:{}", config.server.port);
     let db = db::init_pool(&config.database_url).await?;
 
-    let bcrypt_cost = config.bcrypt_cost;
-    let state = build_state(config, db, bcrypt_cost);
+    let state = build_state(config, db);
     let api_router = build_api_router(state);
 
     // 生产: API + 静态资源 + SPA fallback

@@ -1,8 +1,8 @@
 # EPUB 处理实现 — 章节解析 + 原文提取 + CFI 生成（P1 提取设计；P0 只上传原始 PDF）
 
-> 🔴 **2026-12-29 口径修正（`55` D-27/D-32/D-44/D-50）**：**P0 只上传原始 PDF（不解析）**；EPUB 章节解析与提取属于 **P1 客户端 CLI（`yunge-cli pack`）**，服务端仍不解析原文件。P0 原始 PDF 上传不受 `cli_package_required` 阻断（见 `16` S-4）；该错误仅用于 P1/P2 内容包导入链路。
+> 🔴 **2026-12-29 口径修正（`55` D-27/D-32/D-44/D-50）**：**P0 只上传原始 PDF（不解析）**；EPUB 章节解析与提取属于 **P1 客户端 CLI（`yunge pack`）**，服务端仍不解析原文件。P0 原始 PDF 上传不受 `cli_package_required` 阻断（见 `16` S-4）；该错误仅用于 P1/P2 内容包导入链路。
 >
-> **定位**：本文 = **客户端 CLI（`yunge-cli`）的 EPUB 处理**：章节解析 + 原文提取 + 页级定位，不渲染、不生成 CFI 给阅读器；服务端不解析原 EPUB。
+> **定位**：本文 = **客户端 CLI（`yunge`）的 EPUB 处理**：章节解析 + 原文提取 + 页级定位，不渲染、不生成 CFI 给阅读器；服务端不解析原 EPUB。
 > **搜索决策（`55` D-37 / `60` v7.3）**：正文和章节资源定位保存在 PG。实例级三模式 `native`（默认）/ `pgroonga_full`（用户自装 PGroonga 可选）/ `external`（第三方搜索推迟）。PG 保持 metadata、ACL 与活动版本权威；正文搜索实现随 `60` 契约推进，MVP 不承诺离线正文搜索。
 > **内存预算**：≤ 30MB（比 PDF 文本提取更轻）
 > **参考基准**：
@@ -19,7 +19,7 @@
 
 ## 一、处理范围
 
-### CLI 做（`yunge-cli`，用户本机执行）
+### CLI 做（`yunge`，用户本机执行）
 
 | 操作 | 使用 crate | 内存 |
 |------|-----------|------|
@@ -38,7 +38,7 @@ EPUB parser 只产出原文和定位，不生成 tokens（搜索侧按 `60` v7.3
 |------|------|
 | 校验内容包 manifest/checksum/chunk 不变量 | `55` D-33 / `72` v0.2 |
 | 物化 PG `document_chunks` 投影、绑定 package ref、切换 `active_content_version` | `55` D-33 |
-| 未处理原文件 | **P0 允许原始 PDF 上传并存储；P1 若需搜索则由 `yunge-cli pack` 生成内容包，服务端仍不解析** |
+| 未处理原文件 | **P0 允许原始 PDF 上传并存储；P1 若需搜索则由 `yunge pack` 生成内容包，服务端仍不解析** |
 
 ### 服务端不做（`55` D-27 硬约束：不得绕过 package contract 解析原文件）
 
@@ -543,7 +543,7 @@ pub fn calculate_positions(chapters: &[EpubChapter]) -> Vec<WebPubPosition> {
 
 ### 4.8 整合到 Service
 
-> **2026-12-29 口径**：以下 `process_epub_upload` 服务端整合代码为历史草图，**已废止**。按 `55` D-27/D-32，提取与归一化在 `yunge-cli` 完成，服务端整合路径改为「校验内容包 → 物化 `document_chunks` 投影 → 绑定 package ref / 切换 `active_content_version`」（见 `72` v0.2）。此段保留仅为演进对照，不代表现行实现。
+> **2026-12-29 口径**：以下 `process_epub_upload` 服务端整合代码为历史草图，**已废止**。按 `55` D-27/D-32，提取与归一化在 `yunge` 完成，服务端整合路径改为「校验内容包 → 物化 `document_chunks` 投影 → 绑定 package ref / 切换 `active_content_version`」（见 `72` v0.2）。此段保留仅为演进对照，不代表现行实现。
 
 ```rust
 // src/service/document_service.rs (续)
@@ -705,7 +705,7 @@ mod tests {
 
 ```
 ┌─────────────────────────────────────┐
-│      yunge-cli（用户本机）           │
+│      yunge（用户本机）           │
 │                                     │
 │  EPUB → epub-rs 解析                │
 │       → scraper 去 HTML 标签        │
@@ -763,7 +763,7 @@ pub fn safe_process_epub(path: &Path)
 
 | 文档 | 关系 |
 |------|------|
-| `03-技术架构.md` | 处理能力边界表 ↔ `EpubType::TextLayer / Corrupted`（提取由 `yunge-cli` 执行） |
+| `03-技术架构.md` | 处理能力边界表 ↔ `EpubType::TextLayer / Corrupted`（提取由 `yunge` 执行） |
 | `04-数据库设计.md` | 保存章节原文和资源定位；搜索索引 schema 待选定 backend 后确定 |
 | `06-Rust项目结构.md` | 代码放入 `src/domain/epub.rs` + `src/epub/extract.rs` |
 | `14-导入CLI工具.md` | CLI 是唯一提取/产包入口（D-27/D-32）；超大原文件走 S3 暂存，加密/重型 EPUB 同样由 CLI 负责 |

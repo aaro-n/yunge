@@ -1,11 +1,14 @@
 # 参考项目索引
 
-> **定位**：本目录存放从 GitHub 克隆的 37 个行业标杆项目，为云阁 Yunge 的设计提供参考。
+> **定位**：本目录存放从 GitHub 克隆的行业标杆项目，为云阁 Yunge 的设计提供参考。
 >
 > **溯源蓝图**：[`blueprints/95-参考与研究/53-技术吸收与溯源指南.md`](../../blueprints/95-参考与研究/53-技术吸收与溯源指南.md) — 各项目的技术闪光点和吸收方式。
+> **基座调研**：[`blueprints/95-参考与研究/81-架构参考项目调研与云阁基座方案验证.md`](../../blueprints/95-参考与研究/81-架构参考项目调研与云阁基座方案验证.md)（初版）・[`83-基座参考项目复核与调整建议.md`](../../blueprints/95-参考与研究/83-基座参考项目复核与调整建议.md)（2026-12-29 复核，含源码行号证据）。
 > **已提取代码**：[`reference-code/README.md`](../reference-code/README.md) — 关键设计模式已提取为独立 Rust/TS 参考代码。
 >
-> **更新日期**：2026-07-17
+> **更新日期**：2026-12-29（新增基座调研项目条目；新 clone 项目只做源码复核，未提取 reference-code）
+>
+> **⚠️ 提取状态说明**：2026-12-29 新 clone 的 `realworld-axum-sqlx`、`clean-axum`、`task-list.rs`、`stump` **尚未在 `reference-code/` 新增提取文件**，目前只有源码复核记录（见 `blueprints/95-参考与研究/83-基座参考项目复核与调整建议.md`）。后续如需要，再按需提取为 `reference-code/*.rs`（例如 `realworld-axum-sqlx` 的 DB 约束错误映射、`task-list.rs` 的 RFC 7807 错误映射等）。
 
 ---
 
@@ -72,9 +75,17 @@
 
 ### 七、Rust 参考模板 & 工具
 
-| 目录 | 来源 | 语言 | 吸收内容 | 对应蓝图 |
+| 目录 | 来源 | 语言 | 吸收内容 | 对应文档 |
 |------|------|------|---------|---------|
-| `workspace/` | clean-axum + axum-harness + task-list-rs | Rust | Ports 模式、分层架构、Outbox、幂等性 | `06`, `37`, `43`, `51` |
+| `realworld-axum-sqlx/` | [launchbadge/realworld-axum-sqlx](https://github.com/launchbadge/realworld-axum-sqlx) | Rust | 薄 `ApiContext { config, db }`、启动 `PgPool` + `sqlx::migrate!`、handler 内 SQLx、统一错误 + DB 约束映射 | `79`, `83` |
+| `clean-axum/` | [kigawas/clean-axum](https://github.com/kigawas/clean-axum) | Rust | 极小 `AppState`、启动初始化集中；反例：Workspace/Clean Architecture/SeaORM/prefork、`from_env` 直接 `expect` | `79`, `83` |
+| `task-list.rs/` | [microsoft/task-list.rs](https://github.com/microsoft/task-list.rs) | Rust | RFC 7807 错误映射（5xx 不泄露）、`build_router` 组合根、`ExitCode` 退出语义；反例：4-crate Workspace + `Arc<dyn Trait>`/`async_trait` 全覆盖 | `79`, `83` |
+| `stump/` | [stumpapp/stump](https://github.com/stumpapp/stump) | Rust | 书库服务端 core/server 边界、启动失败即退出、关闭时清理后台任务、压缩白名单排除 PDF/EPUB；反例：多 crate/SeaORM/apalis/多套错误/重型配置 | `83` |
+| `zino/` | [zino-rs/zino](https://github.com/zino-rs/zino) | Rust | 组合式应用与存储能力边界的思想（仅参考）；不采用 `Cluster` 框架/opendal 多后端 | `81`, `83` |
+| `kasbuunk-monolith/` | [kasbuunk/monolith](https://github.com/kasbuunk/monolith) | Rust | 单 crate 组合根（池 → Repo → App）；不采用 RON 配置/多 transport | `81`, `83` |
+| `modular-monolith-reference/` | [m-jovanovic/modular-monolith](https://github.com/m-jovanovic/modular-monolith) | Rust/Go/TS/Python/.NET/Java/Kotlin | 模块 `contracts` + 公开接口协作、架构测试思想（P1 再评估）；不采用 Workspace/outbox/RabbitMQ | `81`, `83` |
+| `realworld-go/` | [AngusGMorrison/realworld-go](https://github.com/AngusGMorrison/realworld-go) | Go | 路由/中间件集中装配、领域错误与 HTTP 错误分离、`request_id` | `81` |
+| `workspace/` | clean-axum + axum-harness + task-list-rs 旧快照 | Rust | 旧快照（保留）；以根目录新 clone 的完整版为准 | `06`（历史） |
 | `tauri/` | [tauri-apps/tauri](https://github.com/tauri-apps/tauri) | Rust | Tauri ACL 模型 / API scope 控制 | `15`, `31` |
 | `smoke-tests/` | Tauri 生态系统测试 | 多框架 | 测试策略参考 | `19` |
 
@@ -98,7 +109,7 @@
 
 | 大小 | 目录 |
 |------|------|
-| >100MB | `ui/` (105M) — shadcn/ui 含 v4 Registry |
+| >100MB | `ui/` (105M)、`stump/` (111M)；`readium/`、`news-ui/` 等注意体积 |
 | 50-100MB | `css/`, `iso/`, `news-ui/`, `readium/` |
 | 10-50MB | `api/`, `react-ui/`, `smoke-tests/` |
 | 1-10MB | `client/`, `thorium-reader/`, `xournalpp/`, `komga/`, `swift-toolkit/`, `react-complex-tree/`, `workspace/`, `shopping-list-vanillajs-pouchdb/`, `NoteSelf.github.io/` |

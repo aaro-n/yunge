@@ -722,7 +722,7 @@ Flutter 客户端可创建全类型。Web 端可创建文本型标注，图形�
 
 ## 📤 6. 文档上传（扩展）
 
-> 🔴 **现行口径（2026-12-29，`55` D-50 / `72`）**：**P0 只上传原始 PDF**：`inbox/{drop_id}/original.pdf` → 服务端 `CopyObject` + SHA-256 → `raw/documents/{sha256}/original.pdf`（`16` S-4）。`yunge-cli pack` 生成 BagIt + Readium 内容包（包内 `data/publication.json`）属于 **P1**，不得与 P0 原始上传混淆；旧 `upload`/`presign-upload`/`.bookpkg` 流程为历史。
+> 🔴 **现行口径（2026-12-29，`55` D-50 / `72`）**：**P0 只上传原始 PDF**：`inbox/{drop_id}/original.pdf` → 服务端 `CopyObject` + SHA-256 → `raw/documents/{sha256}/original.pdf`（`16` S-4）。`yunge pack` 生成 BagIt + Readium 内容包（包内 `data/publication.json`）属于 **P1**，不得与 P0 原始上传混淆；旧 `upload`/`presign-upload`/`.bookpkg` 流程为历史。
 
 ### 版本化内容包上传（拟定 API）
 
