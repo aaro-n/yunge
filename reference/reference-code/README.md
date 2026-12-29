@@ -2,7 +2,7 @@
 
 > **定位**：本目录包含从 `/home/li/book/reference/projects` 下 50+ 参考项目中提取的核心设计模式，均用 **Rust/Axum/sqlx** 重写。每个文件头注释中包含原始 Git 仓库地址 and 文件位置，确保在 `/home/li/book/reference/projects` 删除后仍可精确溯源。
 >
-> **更新日期**：2026-07-16
+> **更新日期**：2026-07-16（2026-12-29 注：新 clone 的 `realworld-axum-sqlx` / `clean-axum` / `task-list.rs` / `stump` **未提取到本目录**，只完成源码复核；见 [`83-基座参考项目复核与调整建议.md`](../../blueprints/95-参考与研究/83-基座参考项目复核与调整建议.md）。后续可按需提取为 `reference-code/*.rs`（例如 DB 约束错误映射、RFC 7807 错误映射））
 
 ---
 

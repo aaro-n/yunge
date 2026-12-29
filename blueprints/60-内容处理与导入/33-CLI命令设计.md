@@ -1,8 +1,9 @@
-# yunge-cli 命令设计 — clap 子命令 + 错误码 + 退出语义
+# yunge 命令设计 — clap 子命令 + 错误码 + 退出语义（短别名 `yg`）
 
 > **定位**：把 `14-导入CLI工具.md` 的“功能描述”落地为可执行的 `clap` 子命令树。
-> **更新日期**：2026-12-29（`55` D-47/D-50 二批收敛）
-> **权威口径**：客户端二进制统一 **`yunge-cli`**（服务端二进制 `yunge`）；`book-import`、`yunge-pack`、`.bookpkg` 均为历史名/历史格式。
+> **更新日期**：2026-12-29（`55` D-47/D-50 二批收敛；同日 D-53 定物理落位；命名最终口径）
+> **权威口径**：客户端二进制统一 **`yunge`**（短别名 **`yg`**，`yunge -v` / `yg -v` 同一程序）；服务端二进制 **`yunge-server`**；`yunge-cli`、`book-import`、`yunge-pack`、`.bookpkg` 均为历史名/历史格式。
+> **物理落位（D-53）**：单 Cargo 包多 binary：`src/main.rs` = 服务端 `yunge-server`，`src/bin/yunge.rs` = CLI `yunge`（短别名 `yg`）；不拆 Workspace，不新增独立 crate。
 > **P0 / P1 边界（D-47）**：
 > - **P0（春节）**：`login`、`upload`（只传原始 PDF）、`config`、`doctor`；认证为 JWT（服务端登录换 token）。
 > - **P1**：`pack`（生成 `72` BagIt ZIP 内容包）、`ingest`/`enrich` 等再扩展；不提前实现。
@@ -15,7 +16,7 @@
 ## 〇、P0 现行命令树（D-47，春节 P0）
 
 ```text
-yunge-cli
+yunge
 ├── login        登录服务端并保存 JWT（交互式或参数）
 ├── upload       上传原始 PDF 到服务端 inbox/（不提取、不打包）
 │   └── <file.pdf>...   --json（可选）
@@ -25,7 +26,7 @@ yunge-cli
 
 | 属性 | P0 约定 |
 |------|---------|
-| 包名/二进制 | `yunge-cli`（服务端 `yunge`） |
+| 包名/二进制 | `yunge`（短别名 `yg`；服务端 `yunge-server`）；物理位置：`src/bin/yunge.rs`（单包多 binary，D-53） |
 | 上传对象 | **仅原始 PDF**；不做提取/chunk/OCR/内容包（P1） |
 | 网络协议 | `POST /api/v1/auth/login`、`/api/v1/documents` 上传取预签名 URL、写 `inbox/{drop_id}/original.pdf`、commit 归档（`16` S-4） |
 | 错误输出 | stderr 输出 RFC 9457 风格错误（`type/title/status/detail`）；退出码非零 |
@@ -35,13 +36,13 @@ yunge-cli
 ### P1 未来扩展（不在 P0 验收）
 
 ```text
-yunge-cli
+yunge
 ├── pack         提取 PDF/EPUB → `72` BagIt ZIP 内容包（含 data/publication.json）
 ├── inspect      查看文件/内容包元数据
 └── validate     校验内容包完整性
 ```
 
-> `yunge-cli ingest` / `enrich` 是更晚的演进方向（见 `14` 尾部）；重打包不改主包，不重提 PDF。
+> `yunge ingest` / `enrich` 是更晚的演进方向（见 `14` 尾部）；重打包不改主包，不重提 PDF。
 
 ---
 
@@ -750,7 +751,7 @@ $ book-import server delete 42
 
 ## 十三、与现有文档的关系（历史口径；现行目录见 `79`）
 
-> ⚠️ 下表中的 `06`/Workspace/独立 crate 已过时（D-45：单 crate `src/base/` + `src/features/`）；`yunge-cli` 作为单一客户端 CLI 目录按 `79` 组织。
+> ⚠️ 下表中的 `06`/Workspace/独立 crate 已过时（D-45/D-53：单 crate `src/base/` + `src/api/` + `src/features/`；CLI 位于 `src/bin/yunge.rs`，不拆 crate）。
 
 | 文档 | 关系 | 备注 |
 |------|------|------|
@@ -870,4 +871,4 @@ Client (book-import CLI)              Server (book-server)
 
 ## 2026-12 追加：命令形态演进指针
 
-- 12 月讨论定稿的命令形态为 `yunge-cli ingest` / `yunge-cli enrich` 解耦（不重提 PDF、主包不变）；六阶段流水线、产物清单、探针隔离规则详见 `14-导入CLI工具.md` 尾部"2026-12 追加"节与 `99-归档/2026-12-29-春节前集中讨论/D`。本文件的 `book-import` 子命令树在 CLI 重写时向该形态靠拢，包契约以 `72` 为准。
+- 12 月讨论定稿的命令形态为 `yunge ingest` / `yunge enrich` 解耦（不重提 PDF、主包不变）；六阶段流水线、产物清单、探针隔离规则详见 `14-导入CLI工具.md` 尾部"2026-12 追加"节与 `99-归档/2026-12-29-春节前集中讨论/D`。本文件的 `book-import` 子命令树在 CLI 重写时向该形态靠拢，包契约以 `72` 为准。

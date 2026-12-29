@@ -1,12 +1,14 @@
 # Rust 项目结构 — 代码组织和模块划分（历史参考；现行见 `55` D-45 + `79` §4）
 
-> 🔴 **现行结构唯一口径（2026-12-29）**：**单 crate + `src/base/` + `src/features/`**（`55` D-45 + `79` §4）。**不引入 Cargo Workspace、不引入事件总线、不建通用 Repository trait**。目录参考：
+> 🔴 **现行结构唯一口径（2026-12-29）**：**单 crate + `src/base/` + `src/api/` + `src/features/`**（`55` D-45/D-53 + `79` §4）。**不引入 Cargo Workspace、不引入事件总线、不建通用 Repository trait**。目录参考：
 >
 > ```text
 > src/
-> ├── main.rs
-> ├── base/           # 公共且全模块共用：config.rs / error.rs / auth.rs / log.rs / state.rs
-> └── features/       # 按功能组织，如 auth/ documents/ library/ reading/ highlights/ bookmarks/ s3/
+> ├── main.rs              # 服务端 yunge-server
+> ├── bin/yunge.rs         # CLI yunge（短别名 yg；单包多 binary）
+> ├── base/                # config.rs database.rs storage.rs auth.rs error.rs log.rs state.rs
+> ├── api/                 # routes.rs middleware.rs（不放业务规则）
+> └── features/            # 按功能组织，如 users/ documents/ reading/ bookmarks/ annotations/
 > ```
 >
 > ⚠️ **本文以下内容为历史设计（Workspace 多 crate / 事件总线 / 51/49 / Jieba 分词等）**，已被 `79` §3/§4 与 `55` D-45 否决，**不得作为实现依据**；模块结构不得引用 51/49 当权威。
@@ -133,8 +135,8 @@ pub async fn create(
 
 | 项目 | 仓库名 | 技术栈 | 定位 |
 |------|--------|--------|------|
-| **服务端** | `yunge` | Rust/Axum + PG19 + S3 | API + 原始文件存储/元数据（P0 不解析） |
-| **导入 CLI** | `yunge-cli` | Rust CLI | P0 只上传原始 PDF；P1 提取/内容包 |
+| **服务端** | `yunge-server` | Rust/Axum + PG19 + S3 | API + 原始文件存储/元数据（P0 不解析） |
+| **导入 CLI** | `yunge`（短别名 `yg`） | Rust CLI | P0 只上传原始 PDF；P1 提取/内容包 |
 | **阅读器** | `book-reader` | Flutter + Rust FFI | 跨平台阅读 + 本地离线搜索 |
 
 三者唯一联系（P1）：BagIt ZIP 内容包（`72`）；P0 只上传原始 PDF。详见 `14-导入CLI工具.md`。

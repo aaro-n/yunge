@@ -1,10 +1,10 @@
 //! 数据库连接池
 //!
-//! 阶段 2: SQLite 连接池 + 迁移
-//! 迁移文件: src/db/migrations/*.sql
+//! 阶段 2: SQLite 连接池 + 迁移（过渡态）
+//! 当前过渡迁移文件: src/db/migrations/*.sql（仅 SQLite 过渡；P0 PG baseline 位于根目录 `migrations/`，D-53）
 //!
-//! ⚠️ **主库已定为 PostgreSQL 16**（blueprints/10-架构/55-全局架构收敛决议.md D-02/D-03）。
-//! 本模块当前仍是 SQLite 过渡态实现；切换步骤见该文档 §7，
+//! ⚠️ **主库已定为 PostgreSQL 19**（blueprints/10-架构/55-全局架构收敛决议.md D-02/D-03/D-46）。
+//! 本模块当前仍是 SQLite 过渡态实现；切换步骤见该文档 §7（目标位置 src/base/database.rs），
 //! 请勿在此基础上新增 SQLite 专有逻辑（PRAGMA、`last_insert_rowid()` 等）。
 //!
 //! 当前 SQLite PRAGMA（蓝图 44-数据库连接池.md）：

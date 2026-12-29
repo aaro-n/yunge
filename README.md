@@ -8,6 +8,8 @@
 
 ## 🤖 AI 协作入口（先读这里）
 
+> ⚠️ **Greenfield 声明（`55` D-54）**：仓库当前 `src/` 与 `web/` 为旧实现，已决定全部废弃，**不构成新架构基线**；新实现按 `blueprints/10-架构/79-基座与门禁规范.md` 从空白重建。下文“快速开始 / 项目结构”仅描述旧代码现状，AI 不得基于旧代码继续扩展或兼容。
+
 | 文件 | 作用 |
 | :-- | :-- |
 | [`AGENTS.md`](AGENTS.md) | AI 硬红线（三句话、受保护路径、审查规则），每轮对话自动加载 |
@@ -50,6 +52,8 @@ registry = "sparse+https://mirrors.ustc.edu.cn/crates.io-index/"
 
 ## 快速开始
 
+> ⚠️ 以下命令对应**已废弃的旧实现**，仅保留作历史记录；重建完成后按 `CURRENT.md` 新任务更新。
+
 ```bash
 # 1. 配置（首次）
 cp .env.example .env
@@ -61,7 +65,8 @@ cd web && npm install && npm run build && cd ..
 cargo run
 
 # 浏览器打开 http://localhost:3000
-# 本地开发默认账号: demo / demo1234（仅开发/测试脚本创建，生产迁移不创建）
+# 密码哈希已切 Argon2id：旧 SQLite 种子 demo/demo1234（bcrypt）不再可用，请通过注册接口/页面创建本地账号
+# 生产/目标配置：PG19 baseline 不创建任何演示用户
 ```
 
 > 以上为**本地开发**流程。生产节点（1 vCPU / 512 MB）**不得编译**，见下方「生产部署约束」。
@@ -76,7 +81,7 @@ cargo run
 | **不用 Docker** | daemon 常驻 ~100 MB；用 systemd 直接运行二进制 |
 | **主库不在本机** | PostgreSQL 19 在独立 VPS（SQL 兼容 PG16+ 子集）；应用节点不跑 PG / Redis / 搜索引擎 |
 | **内存护栏** | `MemoryHigh=320M` / `MemoryMax=400M` + 1 GB swap（`vm.swappiness=10`） |
-| **上传与解析** | 应用节点处理上限 50 MiB；P1 内容包上限 64 MiB；P0 只上传原始 PDF（不解析）；bcrypt cost=10 |
+| **上传与解析** | 应用节点处理上限 50 MiB；P1 内容包上限 64 MiB；P0 只上传原始 PDF（不解析）；密码哈希 Argon2id（`55` D-51） |
 
 部署单元与发布流程见 [08-部署和配置](blueprints/90-测试与运维/08-部署和配置.md) §生产运行环境。
 
@@ -86,7 +91,7 @@ cargo run
 |----|------|
 | 后端 | Rust 1.91+ / Axum 0.7（目标 0.8，D-42） / SQLx 0.9 / PostgreSQL 19（主库；SQL 兼容 PG16+ 子集；⚠️ 当前代码仍为 SQLite 过渡态，见 `blueprints/10-架构/55-全局架构收敛决议.md`） |
 | 前端 | React 19 / TypeScript 5.7 / Vite 8 / Tailwind CSS 4 |
-| 认证 | JWT HS256 + bcrypt cost=10（生产；代码默认 12，用 `YUNGE_BCRYPT_COST` 覆盖） |
+| 认证 | JWT HS256 + Argon2id（`55` D-51；默认 `m=19456 KiB, t=2, p=1`；`src/service/auth_service.rs`） |
 | 质量 | color-eyre / tracing-error / clippy (deny unwrap) |
 | 版本 | [SemVer 2.0](https://semver.org/lang/zh-CN/) (当前 [0.0.1](CHANGELOG.md) 活跃开发) |
 
@@ -145,7 +150,7 @@ cd web && npm run dev
 
 ## 项目结构
 
-> **目标目录（`55` D-45 / `79` §4）**：单 crate + `src/base/` + `src/features/`；不引入 Workspace、事件总线。下列为**当前代码过渡态结构**，迁移时按 `79` 收敛。
+> **目标目录（`55` D-45/D-53 / `79` §4）**：单 crate + `src/base/` + `src/api/` + `src/features/`；服务端二进制 `yunge-server`，CLI 为 `src/bin/yunge.rs`（`yunge`，短别名 `yg`）；不引入 Workspace、事件总线。下列为**当前代码过渡态结构**，迁移时按 `79` 收敛。
 
 ```
 ├── src/                # Rust 后端（当前过渡态；目标见 79 §4）

@@ -5,7 +5,8 @@
 > **当前执行权威**: `blueprints/00-总览/78-2027春节开发计划与现行口径.md`（春节 **Windows + 服务端 P0、Web P1**）；`26`/`76` 为历史
 > **架构唯一事实源**: `blueprints/10-架构/55-全局架构收敛决议.md`（含 2026-12-29 §1A；与其余蓝图冲突时以此为准）
 > **协作入口**: 根目录 `AGENTS.md`（硬红线）+ `CURRENT.md`（当前任务单）
-> 状态口径：此文记录代码已实现项；蓝图的“完成”只代表设计材料，不代表功能交付。
+> ⚠️ **Greenfield 声明（`55` D-54）**：当前 `src/`、`web/` 为旧实现，已全部废弃；下文“当前代码状态”均只作历史记录，新实现按 `79` 从空白重建。
+> 状态口径：此文记录旧代码历史实现项；蓝图的“完成”只代表设计材料，不代表功能交付。
 
 ---
 
@@ -50,7 +51,7 @@
 
 - [ ] 上传限额口径：应用节点处理 50 MiB（D-23）；P1 内容包 64 MiB（D-32）；P0 只上传原始 PDF（D-50），不将旧 200 MiB 作为目标值
 - [ ] 文本解析加 **`Semaphore(1)`** 并发闸门
-- [ ] 生产 `.env` 设 `YUNGE_BCRYPT_COST=10`
+- [ ] 生产 `.env` 设高熵 `YUNGE_JWT_SECRET` 与 `YUNGE_ARGON2_*`（`55` D-51/D-52）
 - [ ] PG 池参数（5 / min 1 / acquire 5s）与 `statement_timeout=5s`
 - [ ] 反例检查：**不得**对 `/:id/file` 启用传输压缩（与 Range/206 冲突）
 
@@ -96,10 +97,10 @@
 ### Phase 2 — 安全加固
 
 - [x] `util/errors.rs` — AppError 4 → 16 变体（Unauthorized/Forbidden/InvalidInput/RateLimit/…）
-- [x] `config/app_config.rs` — jwt_secret + bcrypt_cost 从环境变量加载
+- [x] `config/app_config.rs` — jwt_secret + `YUNGE_ARGON2_*` 参数从环境变量加载（`55` D-51/D-52；`YUNGE_BCRYPT_COST` 已移除，`YUNGE_DATA_DIR` 仍为 SQLite 过渡）
 - [x] `util/jwt.rs` — 密钥参数化 + `jwt_error_message()` 精确错误映射
 - [x] `middleware/auth.rs` — JWT 鉴权中间件（Bearer Token → 验证 → 注入 Claims）
-- [x] `service/auth_service.rs` — bcrypt cost=12 + `spawn_blocking` 防 Tokio 饥饿
+- [x] `service/auth_service.rs` — Argon2id（`argon2 0.6`）+ `spawn_blocking`；bcrypt 已移除（`55` D-51）
 - [x] `.env.example` — 配置模板（可提交 Git）
 - [x] `db/migrations/003_seed_default_user.sql` — demo/demo1234（⚠️ 仅 SQLite 过渡/本地开发；PG P0 baseline 不创建，开发/测试需显式脚本）
 - [x] `main.rs` — 公开路由 vs 受保护路由拆分 + `dotenvy` 加载
