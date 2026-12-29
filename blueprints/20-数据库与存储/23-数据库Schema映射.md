@@ -2,7 +2,26 @@
 
 > **定位**：将 `20-数据模型实现.md` 中的 Rust 结构体映射到 `04-数据库设计.md` 的实际表结构。
 > **核心原则**：**旁路（Sidecar）存储** — PDF 源文件永远不修改，所有标注数据存 PG JSONB。
-> **更新日期**：2026-07-14
+> **更新日期**：2026-12-29（`55` D-44~D-50 二批收敛）
+>
+> **P0 / P1 边界（D-48）**：
+> - **P0 表映射以 `04-数据库设计.md` 为准**：`users` → §1、`documents`（仅原始 PDF 元数据）→ §2、`progressions` → 本文 §六、`bookmarks` → `04` §5、`highlights` 最小高亮 → `04` §4A。P0 所有主键统一 `BIGSERIAL`/`BIGINT`。
+> - 本文 §二/§三/§四/§五的 `annotations` W3C 完整模型（多选择器/18 类标注/调色板/SVG）以及 §七 `api_keys` 均为 **P1/P2 设计**，不得放进 P0 迁移。
+> - 时间字段统一 `TIMESTAMPTZ`（`55` D-49）；禁止用 `VARCHAR` 存 ISO 时间或同步游标。
+
+---
+
+## 零、P0 最小映射（D-44/D-48，春节 P0）
+
+| 领域对象 | P0 表 | 来源 | 说明 |
+|----------|--------|------|------|
+| User | `users` | `04` §1 | 认证与用户隔离，不建演示用户 |
+| Document | `documents` | `04` §2 | 原始 PDF 元数据：`storage_key`/`source_sha256`/`original_filename`/`mime_type`/`file_size`/`document_version` |
+| Progression | `progressions` | 本文 §六 | Readium Locator 兼容；P0 单 Windows 客户端在线写入 |
+| Bookmark | `bookmarks` | `04` §5 | 独立表，唯一书签入口；不使用 annotations 特例 |
+| Highlight | `highlights` | `04` §4A | 9 字段最小契约：`document_id/document_version/page_index/selected_text/prefix_text/suffix_text/normalized_rect/annotation_content/created_at` |
+| API Key | `api_keys` | 本文 §七 | **P1**，P0 只使用 JWT |
+| W3C Annotation | `annotations` | 本文 §二 | **P1/P2**，不进 P0 baseline |
 
 ---
 
@@ -15,21 +34,23 @@
 
 ---
 
-## 二、Annotation 表（增强版）
+## 二、Annotation 表（增强版，P1/P2；不进 P0 baseline）
+
+> 🔴 **P1/P2 设计（D-44/D-48）**：P0 使用 `04` §4A 的最小 `highlights` 表与独立 `bookmarks` 表。以下 W3C Web Annotation 表仅在 P1/P2 扩展批注时启用。
 
 在 `04-数据库设计.md` 基础上，增加 W3C Web Annotation 字段：
 
 ```sql
 CREATE TABLE annotations (
-    id SERIAL PRIMARY KEY,
+    id BIGSERIAL PRIMARY KEY,
     
     -- W3C Web Annotation 字段
     w3c_id VARCHAR(255) UNIQUE,               -- Annotation.id (IRI)
     w3c_context TEXT DEFAULT 'http://www.w3.org/ns/anno.jsonld',
     
     -- 关联
-    document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
-    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    document_id BIGINT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     
     -- 位置（简化为页码范围，用于快速查询）
     -- ⚠️ 排雷三十八回应：从单一 page_num 改为 page_num_range (int4range)
@@ -72,15 +93,17 @@ CREATE TABLE annotations (
     contains_spoiler BOOLEAN DEFAULT false,    -- 剧透标记
     metadata JSONB DEFAULT '{}',               -- 应用特定扩展字段（extras）
     
-    -- W3C 时间
-    created_iso VARCHAR(35),                  -- ISO 8601 创建时间
-    modified_iso VARCHAR(35),                 -- ISO 8601 修改时间
+    -- W3C 时间（统一 TIMESTAMPTZ，禁止用 VARCHAR 存 ISO 时间；D-49）
+    created_iso TIMESTAMPTZ,                  -- 创建时间
+    modified_iso TIMESTAMPTZ,                 -- 修改时间
     
-    -- 同步字段（见文档 13）
+    -- 同步字段（P1；见文档 24）
     device_id VARCHAR(64),
     is_deleted BOOLEAN DEFAULT false,
     created_at TIMESTAMPTZ DEFAULT NOW(),
-    updated_at TIMESTAMPTZ DEFAULT NOW()
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    version BIGINT NOT NULL DEFAULT 1,        -- D-49 乐观锁预留
+    sync_version BIGINT                       -- D-49 增量游标预留（P1 启用）
 );
 
 CREATE INDEX idx_ann_doc_page ON annotations(document_id, page_num_from);  -- 🟢 关键修复：修复了原索引字段拼写错误
@@ -91,8 +114,9 @@ CREATE INDEX idx_ann_color_semantic ON annotations(user_id, color_semantic)
     WHERE color_semantic IS NOT NULL AND is_deleted = false;
 ```
 
-### 2.1 调色板表 annotation_palettes
+### 2.1 调色板表 annotation_palettes（P1/P2）
 
+> 🔴 P1/P2 设计（D-44/D-48），不进入 P0 baseline。
 > 颜色语义与检索的完整方案见 `70-标注与同步/30-标注渲染策略.md` §2.3。
 
 ```sql
@@ -118,7 +142,7 @@ CREATE UNIQUE INDEX uq_palette_global_semantic
 
 ---
 
-## 三、Rust ↔ SQL 字段映射表
+## 三、Rust ↔ SQL 字段映射表（P1/P2 W3C Annotation）
 
 ### 3.1 Locator → 数据库字段
 
@@ -226,7 +250,7 @@ CREATE UNIQUE INDEX uq_palette_global_semantic
 
 ---
 
-## 四、Rust 读写示例
+## 四、Rust 读写示例（P1/P2 W3C Annotation）
 
 ```rust
 // 写入标注
@@ -303,7 +327,7 @@ async fn get_annotation(pool: &PgPool, id: i32) -> Result<(Annotation, Locator)>
 
 ---
 
-## 五、JSONB 存储示例
+## 五、JSONB 存储示例（P1/P2 W3C Annotation）
 
 ### locator_locations 字段
 
@@ -368,18 +392,19 @@ async fn get_annotation(pool: &PgPool, id: i32) -> Result<(Annotation, Locator)>
 
 ---
 
-## 六、progressions 表（Readium Locator 兼容，替代旧 reading_progress）
+## 六、progressions 表（P0，Readium Locator 兼容，替代旧 reading_progress）
 
 > **更新说明**：`reading_progress` 已升级为 `progressions`，支持 Readium Locator 模型和每设备多进度。参考 `28-EPUB进度容错算法.md` 和 `20-数据模型实现.md`。
+> **P0 口径（D-48/D-49）**：主键统一 `BIGSERIAL`/`BIGINT`；P0 单 Windows 客户端在线写服务端，`device_id` 字段保留；`version`/`sync_version` 为 D-49 预留。
 
 ```sql
 CREATE TABLE progressions (
-    id SERIAL PRIMARY KEY,
-    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    id BIGSERIAL PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    document_id BIGINT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
 
     -- === Locator 字段（Readium 通用位置）===
-    -- 对应 src/domain/locator.rs 的 Locator 序列化
+    -- 对应 Rust Locator 序列化（目录以 79 为准：src/base/ + src/features/book/）
     locator_json JSONB NOT NULL,              -- 完整 Locator JSON
     locator_href TEXT,                        -- Locator.href（冗余，加速查询）
 
@@ -392,8 +417,10 @@ CREATE TABLE progressions (
     device_id VARCHAR(64),                    -- 设备唯一 ID（KOReader UUID 等）
     device_name VARCHAR(100),                 -- 人类可读设备名
 
-    -- === 时间戳 ===
-    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    -- === 时间戳/并发预留（D-49） ===
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    version BIGINT NOT NULL DEFAULT 1,        -- 乐观锁预留
+    sync_version BIGINT,                      -- 增量游标预留（P1 启用）
 
     -- 同一用户同一文档同一设备只能有一条进度
     UNIQUE(user_id, document_id, device_id)
@@ -414,7 +441,9 @@ CREATE INDEX idx_progressions_device ON progressions(device_id);
 | `ProgressionRow.completed` | bool | `completed` | 读完标记 |
 | `ProgressionRow.device_id` | Option<String> | `device_id` | 设备追踪 |
 | `ProgressionRow.device_name` | Option<String> | `device_name` | 设备名称 |
-| `ProgressionRow.updated_at` | DateTime<Utc> | `updated_at` | LWW 冲突依据 |
+| `ProgressionRow.updated_at` | DateTime<Utc> | `updated_at` | 时间戳（仅 LWW/展示，不作同步游标） |
+| `ProgressionRow.version` | i64 | `version` | D-49 乐观锁预留 |
+| `ProgressionRow.sync_version` | Option<i64> | `sync_version` | D-49 增量游标预留（P1） |
 
 ### 6.2 与旧 reading_progress 的区别
 
@@ -429,12 +458,12 @@ CREATE INDEX idx_progressions_device ON progressions(device_id);
 ### 6.3 从 progressions 还原 Locator
 
 ```rust
-// src/repository/progression_repo.rs
+// 目录按 79：例如 src/features/book/ 或 repository 层；P0 单用户/单设备在线读取
 
 async fn get_progression(
     pool: &PgPool,
-    user_id: i32,
-    document_id: i32,
+    user_id: i64,
+    document_id: i64,
     device_id: Option<&str>,
 ) -> Result<Option<Locator>> {
     let row = sqlx::query!(
@@ -460,12 +489,14 @@ async fn get_progression(
 
 ---
 
-## 七、api_keys 表（与 31-APIKey管理.md 对齐）
+## 七、api_keys 表（P1 可选；与 31-APIKey管理.md 对齐）
+
+> 🔴 **P1 可选（D-48）**：P0 认证使用 JWT，不建本表；随 API Key / OPDS / KOReader 功能启用。
 
 ```sql
 CREATE TABLE api_keys (
-    id SERIAL PRIMARY KEY,
-    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    id BIGSERIAL PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
 
     -- === Key 内容（明文只展示一次）===
     key_hash VARCHAR(64) NOT NULL,            -- SHA256(明文) → 64 字符
@@ -495,8 +526,8 @@ CREATE INDEX idx_api_keys_active ON api_keys(user_id, is_active);
 
 | Rust 字段 | 类型 | 数据库字段 | 说明 |
 |-----------|------|-----------|------|
-| `ApiKey.id` | i32 | `id` | |
-| `ApiKey.user_id` | i32 | `user_id` | |
+| `ApiKey.id` | i64 | `id` | |
+| `ApiKey.user_id` | i64 | `user_id` | |
 | `ApiKey.key_hash` | String | `key_hash` | SHA256 哈希 |
 | `ApiKey.key_prefix` | String | `key_prefix` | 明文前缀 |
 | `ApiKey.name` | String | `name` | 用户命名 |

@@ -1,6 +1,7 @@
-# Web 前端 MVP 方案 — React + Vite + TypeScript + Tailwind
+# Web 前端 MVP 方案 — React + Vite + TypeScript + Tailwind（P1；不作为春节 P0 验收）
 
-> **更新日期**：2026-07-16
+> **更新日期**：2026-12-29（`55` D-44：Web 降为 P1）
+> 🔴 **P0 / P1 边界**：春节 P0 = Windows 客户端 + 服务端；**不开发新 Web 前端、不将 Web 列入验收**，保留现有 `web/` 代码与 `/api/v1` + OpenAPI，Web 未来可直接接入。本文为 P1 Web 方案。
 >
 > **设计原则**：AI 友好、单人体量、最小依赖、渐进增强。
 
@@ -65,7 +66,7 @@ React 19 + TypeScript 5.7
 ├── SSE: @microsoft/fetch-event-source（支持 JWT Header 的 SSE）★
 │     📖 来源：[Azure/fetch-event-source](https://github.com/Azure/fetch-event-source)
 │     `src/index.ts` — `fetchEventSource(url, { headers, signal, onmessage })`
-├── 拖拽上传: react-dropzone（零样式，仅 hooks；只收 `yunge-cli` 产生的**内容包**，原始 PDF/EPUB 直传返回 `400 cli_package_required`）
+├── 拖拽上传: react-dropzone（零样式，仅 hooks；P1 内容包流程只收 `yunge-cli` 内容包；P0 原始 PDF 上传走 Windows/CLI）
 ├── 表单: react-hook-form + zod
 └── 搜索：当前仅元数据搜索；正文搜索提交原始查询，由服务端按三模式处理（`native` 默认 / `pgroonga_full` 可选 / `external` 推迟，`55` D-37）。客户端不承担在线分词；正文搜索实现随 `60` v7.3 契约推进
 ```
@@ -1074,7 +1075,7 @@ tower-http = { version = "0.6", features = ["fs"] }
 | PDF 阅读器 | ReaderPage（预览图 + react-pdf 替换） |
 | 简单搜索 | SearchPage（原始查询；当前仅元数据搜索） |
 | 书详情 | BookDetailPage |
-| 文件上传 | LibraryPage 上传按钮（只收 `yunge-cli` 内容包；原始文件直传 `400 cli_package_required`） |
+| 文件上传 | LibraryPage 上传按钮（P1；内容包只收 `yunge-cli` 产物；P0 原始 PDF 由 Windows/CLI 上传） |
 
 ### Phase 2（1 周）
 

@@ -1,23 +1,42 @@
-# Rust 项目结构 — 代码组织和模块划分
+# Rust 项目结构 — 代码组织和模块划分（历史参考；现行见 `55` D-45 + `79` §4）
 
-> **搜索职责更新（2026-11-19，2026-12-29 对齐 `55` D-37）**：本文仍包含较早的 segmenter/Jieba 结构草案。当前在线搜索分词由服务端按实例级三模式承担：`native`（PG 原生 FTS，默认）/ `pgroonga_full`（用户自装 PGroonga）/ `external`（第三方，推迟）；Rust 服务不初始化应用层分词器。下方 `segmenter`、词典路由、`jieba-rs` Cargo 示例均为历史方案，不是当前模块/依赖要求。
-
-> **⚠️ 模块结构权威文档**：[51-模块化切割方案.md](./51-模块化切割方案.md)（从文档到代码的精确切割）+ [49-模块依赖与 mod.rs 设计.md](49-模块依赖与 mod.rs 设计.md)（mod.rs + 重导出）。
-> **更新日期**：2026-07-16
+> 🔴 **现行结构唯一口径（2026-12-29）**：**单 crate + `src/base/` + `src/features/`**（`55` D-45 + `79` §4）。**不引入 Cargo Workspace、不引入事件总线、不建通用 Repository trait**。目录参考：
+>
+> ```text
+> src/
+> ├── main.rs
+> ├── base/           # 公共且全模块共用：config.rs / error.rs / auth.rs / log.rs / state.rs
+> └── features/       # 按功能组织，如 auth/ documents/ library/ reading/ highlights/ bookmarks/ s3/
+> ```
+>
+> ⚠️ **本文以下内容为历史设计（Workspace 多 crate / 事件总线 / 51/49 / Jieba 分词等）**，已被 `79` §3/§4 与 `55` D-45 否决，**不得作为实现依据**；模块结构不得引用 51/49 当权威。
+>
+> **搜索职责更新（`55` D-37）**：搜索内容抽取/归一化属 **P1/P2**，P0 不实现；在线搜索分词由目标后端决定，Rust 服务不初始化应用层分词器。下方 `segmenter`、词典路由、`jieba-rs` 均为历史方案。
+>
+> **更新日期**：2026-12-29（按 `79` / D-45 标历史）
+>
 > **参考基准**：
-> - [gotson/komga](https://github.com/gotson/komga) `komga/src/main/kotlin/org/gotson/komga/domain/model/` — 领域模型（Book/Series/Library/R2Locator）的 DDD 设计标杆
-> - [openclosed-org/axum-harness](https://github.com/openclosed-org/axum-harness) — Axum 清洁架构模板：`services/`（业务逻辑）+ `servers/`（Axum 适配器）+ `workers/`（异步处理）
-> - [kigawas/clean-axum](https://github.com/kigawas/clean-axum) — 四层分离 `api/` → `app/` → `models/`(`domains`/`params`/`schemas`/`queries`)
-> - [microsoft/task-list.rs](https://github.com/microsoft/task-list.rs) — `domain/` → `application/` → `infrastructure/` → `api/` 的 Ports 模式 + workspace
-> - [stumpapp/stump](https://github.com/stumpapp/stump) — 同类 Rust(Axum)+React 竞品：`core/` 模块划分 + `crates/` workspace + `apps/web/` 前端
+> - [gotson/komga](https://github.com/gotson/komga) `komga/src/main/kotlin/org/gotson/komga/domain/model/` — 领域模型参考
+> - [openclosed-org/axum-harness](https://github.com/openclosed-org/axum-harness) — Axum 结构参考
+> - [kigawas/clean-axum](https://github.com/kigawas/clean-axum) — 分层分离参考
+> - [microsoft/task-list.rs](https://github.com/microsoft/task-list.rs) — 历史 Workspace 参考（不采用）
+> - [stumpapp/stump](https://github.com/stumpapp/stump) — 历史竞品参考
 
 ---
 
-## 🏛️ 分层架构（DDD 风格）
+---
 
+# 历史方案（已弃用，仅作来源与演进脉络）
+
+> 以下为旧 Rust 项目结构/Workspace/DDD 分层原文，保留用于追溯方案形成过程；**已弃用，不再作为执行依据，禁止按 Workspace/事件总线/旧分层实现**。与顶部现行口径及 `55` / `79` 冲突时，以现行口径为准。
+
+## 🏛️ 分层架构（历史 DDD 图示；现行见顶部）
+
+> 🔴 **以下为 2026-07 历史架构（分层/Workspace/事件总线），已不适用；实际目录只看顶部与 `79` §4。**
+>
 > **设计原则**：领域核心与基础设施隔离，参考 [Komga](https://github.com/gotson/komga) `domain/model/`（Kotlin DDD）和 [Kavita](https://github.com/Kareadita/Kavita)（C# Layered）。
-> **AI 编程友好**：层次清晰 → AI 写代码时知道"放哪"和"不能跨层引用"。
-> **当前模块清单见**：51-模块化切割方案.md §三（13 个顶层模块 + 80 文件预估）。
+> **AI 编程友好**：层次清晰 → AI 写代码时知道“放哪”和“不能跨层引用”。
+> **旧模块清单（已废止）**：51-模块化切割方案.md，仅历史参考。
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
@@ -114,18 +133,18 @@ pub async fn create(
 
 | 项目 | 仓库名 | 技术栈 | 定位 |
 |------|--------|--------|------|
-| **服务端** | `book-server` | Rust/Axum + PG + S3 | API + 轻量 PDF 处理 + 搜索 |
-| **导入 CLI** | `book-import` | Rust CLI | 重型处理 (OCR/EPUB/大文件) → .bookpkg |
+| **服务端** | `yunge` | Rust/Axum + PG19 + S3 | API + 原始文件存储/元数据（P0 不解析） |
+| **导入 CLI** | `yunge-cli` | Rust CLI | P0 只上传原始 PDF；P1 提取/内容包 |
 | **阅读器** | `book-reader` | Flutter + Rust FFI | 跨平台阅读 + 本地离线搜索 |
 
-三者唯一联系：`.bookpkg` 压缩包格式。详见 `14-导入CLI工具.md`。
+三者唯一联系（P1）：BagIt ZIP 内容包（`72`）；P0 只上传原始 PDF。详见 `14-导入CLI工具.md`。
 
 ---
 
-## 📁 服务端项目目录树（Cargo Workspace 结构）
+## 📁 服务端项目目录树（历史 Cargo Workspace 结构；现行单 crate 见顶部）
 
 ```
-book-server/ (Workspace Root)
+book-server/ (Workspace Root — 历史；已否决，见顶部 `79` 单 crate)
 │
 ├── Cargo.toml            # [workspace] members = ["crates/*"]
 │

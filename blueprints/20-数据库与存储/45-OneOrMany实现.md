@@ -1,9 +1,12 @@
-# OneOrMany<T> 完整实现 — W3C JSON 单值/数组的 Serde 处理
+# OneOrMany<T> 完整实现 — W3C JSON 单值/数组的 Serde 处理（P1/P2 参考）
 
-> **定位**：W3C Web Annotation 规范中多个字段（`body`、`target`、`creator`、`audience` 等）允许是单对象或数组。本文档给出 `OneOrMany<T>` 的完整 Rust 实现。
+> 🔴 **P1/P2 参考；不得直接复制旧实现**。本节已按 2026-12-29 审查修正四个问题：① `DerefMut` 可把内部 `Vec` 置空，已删除；② `is_empty()` 不再恒返回 `false`，另增 `is_single()`；③ `first()/first_mut()` 依赖“非空不变量”，仅通过 `one()`/`from_vec()` 构造；④ 反序列化改用通用 `#[serde(untagged)]` 辅助枚举，不再用 `serde_json::Value`，对其他 Serde 格式也成立。
+> **P0 说明**：P0 高亮使用 `04` §4A 9 字段契约，不需要 `OneOrMany`；本类型仅 P1/P2 W3C 模型使用。
+>
+> **定位**：W3C Web Annotation 规范中多个字段（`body`、`target`、`creator`、`audience` 等）允许是单对象或数组。本文档给出 `OneOrMany<T>` 的修正实现。
 > **参考基准**：[Kotlin Toolkit Locator.kt](https://github.com/readium/kotlin-toolkit)（JSON `"fragment"` vs `"fragments"` 兼容处理）、W3C Web Annotation Model §3.2.1。
 > **核心难点**：`#[serde(untagged)]` 在 `Vec<T>` 场景下的反序列化歧义。
-> **更新日期**：2026-07-14
+> **更新日期**：2026-12-29（修正审查发现的 4 个问题）
 
 ---
 
@@ -54,10 +57,10 @@
 ## 三、完整实现
 
 ```rust
-// src/domain/one_or_many.rs
+// src/features/.../one_or_many.rs（路径按 79；旧 src/domain/ 为历史）
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use std::ops::{Deref, DerefMut};
+use std::ops::Deref;
 
 /// W3C Web Annotation 单值或数组容器
 ///
@@ -100,7 +103,7 @@ impl<T> OneOrMany<T> {
     /// # Panics
     /// 如果 vec 为空则 panic（W3C 规范不允许空数组）
     pub fn from_vec(vec: Vec<T>) -> Self {
-        assert!(!vec.is_empty(), "OneOrMany 不允许空容器");
+        assert!(!vec.is_empty(), "OneOrMany 不允许空数组");
         Self(vec)
     }
 
@@ -119,9 +122,14 @@ impl<T> OneOrMany<T> {
         self.0.len()
     }
 
-    /// 是否只有一个元素
+    /// 是否为空（维护不变量后应恒为 false，但保留真实语义避免误导）
     pub fn is_empty(&self) -> bool {
-        false  // OneOrMany 永远至少有一个元素
+        self.0.is_empty()
+    }
+
+    /// 是否只有一个元素
+    pub fn is_single(&self) -> bool {
+        self.0.len() == 1
     }
 
     /// 消费并返回内部 Vec
@@ -135,17 +143,12 @@ impl<T> OneOrMany<T> {
     }
 }
 
-// Deref 到内部 Vec，支持所有 Vec 方法
+// Deref 到内部 Vec，支持只读 Vec 方法；
+// 不实现 DerefMut：允许外部 clear()/pop() 会破坏“非空”不变量。
 impl<T> Deref for OneOrMany<T> {
     type Target = Vec<T>;
     fn deref(&self) -> &Vec<T> {
         &self.0
-    }
-}
-
-impl<T> DerefMut for OneOrMany<T> {
-    fn deref_mut(&mut self) -> &mut Vec<T> {
-        &mut self.0
     }
 }
 
@@ -181,22 +184,22 @@ impl<T: Serialize> Serialize for OneOrMany<T> {
 
 impl<'de, T: Deserialize<'de>> Deserialize<'de> for OneOrMany<T> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        // 使用 serde_json::Value 作为中间表示，区分单值和数组
-        let value = serde_json::Value::deserialize(deserializer)?;
+        // 通用 Serde 辅助枚举，不依赖 serde_json::Value（适用于 JSON 及其他格式）。
+        // 顺序：先试单值；若 T 不接受数组则自然落入 Many。
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum OneOrManyDe<T> {
+            One(T),
+            Many(Vec<T>),
+        }
 
-        match value {
-            serde_json::Value::Array(arr) => {
-                if arr.is_empty() {
+        match OneOrManyDe::<T>::deserialize(deserializer)? {
+            OneOrManyDe::One(item) => Ok(Self(vec![item])),
+            OneOrManyDe::Many(vec) => {
+                if vec.is_empty() {
                     return Err(serde::de::Error::custom("OneOrMany 不允许空数组"));
                 }
-                let vec: Vec<T> = serde_json::from_value(serde_json::Value::Array(arr))
-                    .map_err(serde::de::Error::custom)?;
                 Ok(Self(vec))
-            }
-            single => {
-                let item: T = serde_json::from_value(single)
-                    .map_err(serde::de::Error::custom)?;
-                Ok(Self(vec![item]))
             }
         }
     }

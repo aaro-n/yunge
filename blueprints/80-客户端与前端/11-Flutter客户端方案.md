@@ -8,7 +8,9 @@
 >
 > **状态**：方案文档；Flutter 客户端尚未实现。
 >
-> **当前搜索边界**：在线客户端提交原始查询给 Rust API；服务端按实例级三模式处理（`55` D-37：`native` 默认 / `pgroonga_full` 可选 / `external` 推迟）。PG 始终是正文、版本与 ACL 权威；客户端显示服务端返回的语义模式。正文搜索尚未实现，各模式验收门槛见 `60` v7.3。MVP 不承诺离线正文搜索。
+> **当前搜索边界**：在线客户端提交原始查询给 Rust API；服务端按实例级三模式处理（`55` D-37：`native` 默认 / `pgroonga_full` 可选 / `external` 推迟）。PG 始终是 metadata、版本与 ACL 权威；客户端显示服务端返回的语义模式。**搜索/内容包属 P1/P2，春节 P0 不实现**；MVP 不承诺离线正文搜索。
+>
+> **Windows pdfrx 探针要求（2026-12-29）**：评估 `pdfrx 3.9.1`（Flutter 3.50+/Dart 3.14+，Windows 需 Developer Mode + C 工具链，PDFium 自动集成），先验证中文文本选择、多行/跳页选择、旋转/裁剪、缩放坐标一致、异常文字顺序、高亮保存重开位置；探针通过后才冻结高亮坐标契约。
 >
 > **架构决策权威**：`55` D-30 与 `60`。本文第五章及附录中的 Dart bigram/FTS5 方案仅为离线搜索历史候选，不构成当前实现或在线 token 契约。
 >
@@ -20,7 +22,7 @@
 
 | 场景 | 客户端行为 | 搜索处理方 |
 |---|---|---|
-| Web/Flutter/OPDS 在线 | 提交原始查询；不在客户端预切在线 tokens | Rust SearchService 调用 Tantivy 召回，再由 PG 校验 ACL、版本和原文；语义见 `60` |
+| Web/Flutter/OPDS 在线 | 提交原始查询；不在客户端预切在线 tokens | Rust SearchService 按所选后端召回（`native` PG FTS / `pgroonga_full` / `external`），再由 PG 校验 ACL、版本和原文；语义见 `60`（P1/P2） |
 | 高级搜索 | 传递 API 定义的结构化查询条件 | 由 Rust API 与所选 backend adapter 校验、转换和执行 |
 | Flutter 离线正文搜索 | MVP 暂不承诺；若后续加入，独立评估本地索引和 tokenizer | 不预设必须采用 SQLite FTS5 或 bigram，也不要求与在线结果相同 |
 | 元数据搜索 | 在本地缓存的书名、作者、标签等元数据上搜索 | 由本地数据库/客户端实现，具体字段按产品范围确定 |
@@ -191,7 +193,7 @@ dependencies:
 
   flutter_riverpod: ^2.5
   riverpod_annotation: ^2.3
-  pdfrx: ^3.9        # `55` D-43 拍板：Flutter + PDFium；Syncfusion 仅商业备选（见 `03`）
+  pdfrx: ^3.9.1      # `55` D-43 拍板：Flutter + PDFium；Windows 需 Developer Mode + C 工具链；先跑探针
   sqlite3: ^3.9        # hooks 自带含 FTS5 的 SQLite；勿用 sqflite/sqlite3_flutter_libs
   drift: ^2.18
   sqlite3_flutter_libs: ^0.5

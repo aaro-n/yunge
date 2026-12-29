@@ -35,7 +35,7 @@ color-eyre = "0.6"
 thiserror = "1"
 async-trait = "0.1"
 sqlx = { version = "0.9", features = ["runtime-tokio", "tls-rustls", "sqlite", "chrono", "migrate"] }
-# ⚠️ 主库已定为 PostgreSQL 16（blueprints/10-架构/55-全局架构收敛决议.md D-02/D-03）。
+# ⚠️ 主库已定为 PostgreSQL 19，SQL 兼容 PG16+ 通用子集（blueprints/10-架构/55-全局架构收敛决议.md D-02/D-03/D-46）。
 # 上方 `sqlite` feature 是迁移前的过渡态；切 PG 时改为 "postgres"，不要两者并存。
 chrono = { version = "0.4", features = ["serde"] }
 

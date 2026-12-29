@@ -1,6 +1,8 @@
-# OPDS 协议完整参考 — Schema 定义 + Rust 实现指南
+# OPDS 协议完整参考 — Schema 定义 + Rust 实现指南（P1/P2）
 
-> **更新日期**：2026-07-15
+> 🔴 **P1/P2 设计，不进入春节 P0**（`55` D-44/D-48）：OPDS 1.2/2.0、KOReader/Kobo/WebDAV 兼容层均为 P1/P2；P0 只做 `78` §2 最小 REST API。
+> **认证口径（`55` D-04）**：JWT HS256（24h）+ P1 API Key；旧 Session Token/Redis 已废止。
+> **更新日期**：2026-12-29（标 P1/P2）
 >
 > 本文档提供 OPDS 协议在本项目中使用的完整数据模型、XML/JSON Schema 以及 Rust 实现代码。
 > Go 版本见 `../go/12-OPDS扩展协议.md`

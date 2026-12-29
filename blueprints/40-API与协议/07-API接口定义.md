@@ -1,6 +1,8 @@
 # API接口定义 — OPDS 主干 + 自定义扩展
 
-> **更新日期**：2026-11-19
+> **更新日期**：2026-12-29（P0/P1 分层；JWT；RFC 9457）
+> 🔴 **P0 / P1 边界（`55` D-44/D-48/D-50）**：P0 使用 `78` §2 最小 REST API（认证/书库/原始 PDF 上传/进度/书签/9 字段高亮）；OPDS/KOReader/Kobo/WebDAV、W3C 完整标注、搜索、内容包同步均为 **P1/P2**，不进入春节验收。
+> **认证**：JWT HS256（24h）+ P1 API Key（`55` D-04）；错误体统一 RFC 9457（`43`）。
 > **交互式文档**：本文档描述的所有 API 均通过 `utoipa` 自动生成 OpenAPI 规范，并提供 Swagger UI。详见 `46-OpenAPI规范生成.md`。
 > **协议规范**：
 > - [OPDS 2.0](https://github.com/opds-community/specs) `opds-2.0.md`
@@ -172,7 +174,7 @@ PUT  /api/v1/admin/search/config
 | `400 query_empty` | 原始/归一化后为空，或纯零宽字符 |
 | `400 query_too_long` | 归一化后 >64 scalar 或原始 >1024 B |
 | `400 offset_too_large` | `offset` > 10,000 |
-| `400 cli_package_required` | Web 上传未处理文件 |
+| `400 cli_package_required` | （P1/P2）内容包导入接口拒收未打包文件；P0 原始 PDF 上传见 `16` S-4 |
 | `409 index_not_ready` | 单本范围的书仍在导入/构建 |
 | `409 index_failed` | 单本索引失败 |
 | `409 external_not_configured` | 选择 external 但未实现/未配置 |
@@ -720,7 +722,7 @@ Flutter 客户端可创建全类型。Web 端可创建文本型标注，图形�
 
 ## 📤 6. 文档上传（扩展）
 
-> 🔴 **当前上传契约（`55` D-33 / `72` v0.2；设计未实现）**：原始 PDF/EPUB Web 直传返回 `400 cli_package_required`。只接受 `yunge-pack` 生成、带 manifest/checksum 的 BagIt + Readium 内容包；S3 对象不可变，PG 导入后写入 package reference 和活动内容版本。旧的 `upload` / `presign-upload` / `confirm` 原文件流程仅作历史参考。
+> 🔴 **现行口径（2026-12-29，`55` D-50 / `72`）**：**P0 只上传原始 PDF**：`inbox/{drop_id}/original.pdf` → 服务端 `CopyObject` + SHA-256 → `raw/documents/{sha256}/original.pdf`（`16` S-4）。`yunge-cli pack` 生成 BagIt + Readium 内容包（包内 `data/publication.json`）属于 **P1**，不得与 P0 原始上传混淆；旧 `upload`/`presign-upload`/`.bookpkg` 流程为历史。
 
 ### 版本化内容包上传（拟定 API）
 
@@ -759,10 +761,10 @@ Flutter 客户端可创建全类型。Web 端可创建文本型标注，图形�
   - 服务端自动检测文档类型，能力范围内直接处理（路径 A），超范围的返回提示
   - 路径 A 不产生分页文件（pages/images/thumbs），前端用 PDF.js HTTP Range 请求 original.pdf
 - **POST** `/api/v1/documents/import`
-  - `multipart/form-data`, file (.bookpkg) — CLI 原文提取/预处理的书籍包导入（路径 B）
+  - `multipart/form-data`, file (.bookpkg) — 历史：CLI 预处理书籍包导入
   - 服务端解包：元数据 → documents 表 + 逐页原文/定位数据 → 内容存储 + 文件 → S3；正文搜索索引按所选 backend 契约另行生成
 - **PUT** `/api/v1/documents/{doc_id}/pages`
-  - `multipart/form-data`, file (.bookpkg) — 路径 A → B 升级：为已有文档补传分页文件
+  - （历史）`multipart/form-data`, file (.bookpkg) — 旧路径 A → B 升级；已被 P1 内容包流程取代
   - 要求 `import_source = 'A'`，只解析 pages/images/thumbs，不重建文档记录
   - 成功后 `import_source` 更新为 `'B'`
 - **GET** `/api/v1/documents/{id}/status`

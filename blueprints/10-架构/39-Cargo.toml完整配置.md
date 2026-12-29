@@ -1,9 +1,19 @@
-# Cargo.toml 完整配置 — 三项目依赖总清单
+# Cargo.toml 完整配置 — 三项目依赖总清单（历史草案；现行以根 `Cargo.toml` 为准）
 
-> **定位更新（2026-11-19）**：本文为历史依赖调研/拼装草案，**不是可直接复制的当前 Cargo.toml**。服务端 infra/CLI 子 crate 旧示例仍包含 Jieba 依赖，仅供历史对照，不应复制；服务端和 `book-import` 当前不承担在线分词。Tantivy 与 Flutter 离线全文索引亦未选定。最终依赖须随 `54-搜索架构ADR与PoC.md` §15 后端选型、adapter 实现及离线搜索决策更新。
-> **更新日期**：2026-11-19
+> 🔴 **现行口径（2026-12-29，`55` D-45/D-46）**：
+> - **单 crate**（不采用 Workspace 多 crate / 多二进制 crate）；根 `Cargo.toml` 与 `Cargo.lock` 受保护，任何依赖变更须维护者批准。
+> - 服务端二进制 **`yunge`**；客户端 CLI **`yunge-cli`**；`book-server`/`book-import` 为历史名。
+> - 数据库 **PostgreSQL 19**（SQL 兼容 PG16+ 子集；`sqlx` 目标 `0.9` + `postgres` feature）；**P0 不引入 Redis/Tantivy/Jieba**；Axum 目标 `0.8`（D-42 单独任务升级，升级前新代码仍按 0.7 语法）。
+> - **本文是历史依赖调研/拼装草案，不是可直接复制的当前 Cargo.toml**：服务端 infra/CLI 子 crate 旧示例仍包含 Workspace、Jieba、Redis 依赖，仅供历史对照，不应复制；最终依赖以根 `Cargo.toml` 与 `79` 为准。
+> **更新日期**：2026-12-29（单 crate + PG19 口径）；原 2026-11-19
 
 ---
+
+---
+
+# 历史方案（已弃用，仅作来源与演进脉络）
+
+> 以下为旧依赖调研/Workspace 配置原文，保留用于追溯方案形成过程；**已弃用，不再作为执行依据，禁止照此配置**。现行依赖以根 `Cargo.toml` 与 `79` 为准。
 
 ## 一、book-server（服务端）
 

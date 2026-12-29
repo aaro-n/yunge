@@ -1,10 +1,15 @@
 # Book Server API 规范 v1 — 对外发布标准
 
-> **定位**：本文档是**对外发布的 REST API 规范**，供第三方开发者、阅读器客户端、脚本工具、浏览器插件接入本服务。
+> **定位**：本文档是对外发布的 REST API 设计参考。
+> **P0 / P1 边界（2026-12-29，`55` D-44/D-49）**：
+> - **P0 使用 `78` §2 的最小 REST API**：认证登录、书库（文档列表/详情/删除）、原始 PDF 上传、阅读进度、书签、最小高亮（`04` §4A 9 字段）。错误体统一 RFC 9457 `application/problem+json`（`43`）。
+> - 本文的 W3C Web Annotation 完整模型、`/sync/annotations` 增量同步（`since_version` 游标/分页/`410`）、OPDS Progression、KOReader/Kobo/WebDAV 兼容层均为 **P1/P2 设计**，不进入春节 P0 验收。
+> - **禁止**把 `modified`/ISO8601 时间戳作为同步游标；P1 增量游标只用服务端 `sync_version`（D-49）。
+> - P0 认证：JWT HS256（24h，不建 Redis 黑名单）+ P1 API Key；Session Token/Redis 描述已废弃（D-04）。
 > **核心标准**：**W3C Web Annotation** + **OPDS Progression 草案**。前者定义标注/高亮/书签的数据模型，后者定义阅读进度的交换格式。
 > **辅助实现**：Readium Locator 用于内部位置定位（被 W3C Annotation 的 `target` 和 OPDS Progression 的 `locator` 字段引用），开发者无需直接操作 Locator 结构。
 > **版本**：`v1`（`/api/v1/` 前缀）
-> **✅ 正文搜索接口（2026-12-29 更新）**：`POST /api/v1/search` 的检索能力已由 `71` S-A~S-E 定案（实例级三模式 `native`/`pgroonga_full`/`external`，offset/limit 分页）；契约见 `60` v7.3。**内容同步契约（`raw_text` 下发）不受影响**。
+> **✅ 正文搜索接口（P1/P2）**：`POST /api/v1/search` 的检索能力已由 `71` S-A~S-E 定案（实例级三模式 `native`/`pgroonga_full`/`external`，offset/limit 分页）；契约见 `60` v7.3。**搜索不进入春节 P0**（D-44）。
 > **参考基准**：
 > - [w3c/web-annotation](https://github.com/w3c/web-annotation) `model/wd/index.html` — W3C Web Annotation 规范
 > - [opds-community/drafts](https://github.com/opds-community/drafts.git) `opds-progression-1.0.md` — OPDS Progression 草案
@@ -12,7 +17,7 @@
 > - [gotson/komga](https://github.com/gotson/komga) `komga/src/main/kotlin/org/gotson/komga/interfaces/api/kosync/` — KOReader Sync 参考实现
 > - [koreader/koreader-sync-server](https://github.com/koreader/koreader-sync-server) `syncs_controller.lua` — KOReader 官方同步协议
 > - [BigBlueHat/annotator-pouchdb](https://github.com/BigBlueHat/annotator-pouchdb) `index.js` — PouchDB 离线标注 + CouchDB 同步模式参考
-> **更新日期**：2026-07-16（2026-11-23 增量契约归一：`since_version` 游标 + 分页 `has_more` + 游标过期 `410`）
+> **更新日期**：2026-12-29（增补 P0/P1 边界、RFC 9457、JWT 认证）
 
 ---
 
@@ -97,10 +102,10 @@
           "https://api.example.com/api/v1/sync/annotations?since_version=1024"
      ```
 
-3. **增量同步极简**
+3. **增量同步极简（P1/P2）**
    - 只有一个参数：`?since_version={server_version}`
    - 服务端返回该时间后所有变更（创建/修改/删除）
-   - 无 SyncToken、无 continuation token、无 cursor、无版本号
+   - 无 SyncToken、无 continuation token、无 cursor；`sync_version` 是服务端单调序列游标（D-49），不是业务版本号 `_rev`
    - 适合移动端的弱网环境（请求简单、响应可缓存）
 
 4. **冲突解决透明**
@@ -297,7 +302,7 @@ W3C 规范无内置删除机制。本项目采用**软删除**：
 
 ---
 
-## 三、增量同步 API
+## 三、增量同步 API（P1/P2；P0 不使用本节）
 
 ### 3.1 拉取变更（Pull）
 
@@ -345,15 +350,24 @@ GET /api/v1/sync/annotations?document_id={doc_id}&since_version=1024&limit=200
    - 无 `metadata.deleted` → 创建或更新本地副本（以 `id` 为主键）
 4. 只有整批**落库成功**后才持久化 `latest_version`（见 `24` §二-B 不变量 2）
 
-**游标过期（`410 Gone`）**：
+**游标过期（`410 Gone`，RFC 9457；P1/P2）**：
+
+```http
+HTTP/1.1 410 Gone
+Content-Type: application/problem+json
+```
 
 ```json
 {
-  "error": "sync_cursor_expired",
-  "message": "游标早于服务端保留窗口，请全量重拉",
+  "type": "https://yunge.example/problems/sync-cursor-expired",
+  "title": "Sync cursor expired",
+  "status": 410,
+  "detail": "游标早于服务端保留窗口，请全量重拉",
   "min_available_version": 800
 }
 ```
+
+> 旧错误体 `{"error":...,"message":...}` 已废弃（`43` RFC 9457）；扩展字段可随问题体并列。
 
 客户端必须：清空该 dataset 的 cursor → **保留 outbox** → `since_version=0` 全量重拉 → 重放 outbox → 保存新 cursor。
 详见 `24-同步策略对齐.md` §二-B.5。
@@ -462,7 +476,9 @@ GET /api/v1/progression/{document_id}/all
 规则4: 旧于已存 → 拒绝（incoming.modified <= existing.modified 时返回 409）
 ```
 
-### 4.2 为什么不用版本号？
+### 4.2 为什么不用 `_rev` 版本号？（历史 P1 讨论；D-49 已预留 version/sync_version）
+
+> **P0/P1 修正（D-49）**：P0 不做多设备冲突引擎；字段预留 `sync_version`（增量游标）与 `version`（乐观锁）。下列对比只说明“不模拟 PouchDB `_rev`”，不代表永远不维护版本字段。
 
 | | 版本号（_rev） | LWW（modified 时间戳） |
 |---|:---:|:---:|
@@ -472,8 +488,8 @@ GET /api/v1/progression/{document_id}/all
 | 多设备冲突 | 需人工干预或自动合并算法 | 自动解决（时间新的赢） |
 | 调试难度 | 难（需追踪版本链） | 易（看谁的时间戳新） |
 
-> **适用场景**：个人书库（日活 <50），冲突概率极低。LWW 足够。
-> **不适用场景**：多人协作编辑同一文档（如 Google Docs），此时需要 OT/CRDT。
+> **适用场景**：个人书库（日活 <50），冲突概率极低。LWW 足够（P1 演进参考）。
+> **不适用场景**：多人协作编辑同一文档（如 Google Docs），此时需要 OT/CRDT（P2 远期）。
 
 ### 4.3 客户端应对冲突
 
@@ -500,17 +516,19 @@ async function syncAnnotation(localAnno: Annotation) {
 
 ## 五、认证
 
-### 5.1 方式一：Session Token（推荐用于 Web/Flutter）
+> **P0 口径（`55` D-04）**：JWT HS256（有效期 24h）+ P1 API Key；**不引入 Redis 登录态/黑名单**。旧 Session Token + Redis 方案已废弃。
+
+### 5.1 方式一：JWT Access Token（P0；Web/Flutter）
 
 ```
-Authorization: Bearer {session_token}
+Authorization: Bearer {jwt}
 ```
 
 - 通过 `POST /api/v1/auth/login` 获取
-- 有效期 7 天，每次请求自动续期
-- 存储于 Redis，服务端可随时作废
+- HS256 签名，有效期 24 小时；不以 Redis 维护黑名单
+- 生产环境缺少高熵 JWT 密钥时服务直接启动失败（D-48）
 
-### 5.2 方式二：API Key（推荐用于第三方阅读器/脚本）
+### 5.2 方式二：API Key（P1，推荐用于第三方阅读器/脚本）
 
 ```
 Authorization: Bearer {api_key}
@@ -704,10 +722,12 @@ class SyncService {
 
 ---
 
-## 八、Rust 服务层接口（SyncService trait）
+## 八、Rust 服务层接口（SyncService trait；P1/P2 参考，P0 不用 trait 抽象）
 
-> **定位**：为 `src/service/sync_service.rs` 提供 trait 约束，供 `handler/sync_handler.rs` 调用。
-> **设计原则**：trait 只定义接口，实现放在 `src/service/sync_service.rs`。
+> 🔴 **P1/P2 参考（`55` D-45）**：P0 不提前抽象通用 trait（无第二个真实实现），直接写具体 service 函数即可。目录以 `79` 为准（`src/base/` + `src/features/`）。
+>
+> **定位**：P1 可为同步服务提供 trait 约束（原文 `src/service/sync_service.rs` 为旧目录口径）。
+> **设计原则**：trait 只定义接口，实现单独存放。
 
 ```rust
 // src/service/sync_service.rs
@@ -1040,12 +1060,16 @@ async function fullSync(sinceVersion: number) {
 
 ## 八、未来演进
 
-### Phase 1（MVP）— 当前
-- ✅ W3C Web Annotation 核心 API
-- ✅ Readium Locator 进度同步
-- ✅ LWW 冲突解决
-- ✅ KOReader / Kobo / WebDAV 兼容层
-- ✅ 分页机制（本文档 § 七-A）
+### P1/P2 演进规划（春节 P0 不包含以下能力）
+
+- P0 只交付 `78` §2 最小 REST API（认证/书库/上传/进度/书签/最小高亮）。
+
+### 原 Phase 1（P1/P2 目标，非春节 P0）
+- W3C Web Annotation 核心 API
+- Readium Locator 进度同步
+- LWW 冲突解决
+- KOReader / Kobo / WebDAV 兼容层
+- 分页机制（本文档 § 七-A）
 
 ### Phase 2
 - 🟡 WebSocket/SSE 实时推送（服务端主动通知变更）

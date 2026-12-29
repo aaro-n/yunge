@@ -12,7 +12,7 @@
 | :-- | :-- |
 | [`AGENTS.md`](AGENTS.md) | AI 硬红线（三句话、受保护路径、审查规则），每轮对话自动加载 |
 | [`CURRENT.md`](CURRENT.md) | 当前任务单，只做里面写的任务 |
-| [`blueprints/00-总览/78-2027春节开发计划与现行口径.md`](blueprints/00-总览/78-2027春节开发计划与现行口径.md) | 当前执行权威：春节 Windows + Web + 服务端 MVP 计划与 12 月讨论收敛口径 |
+| [`blueprints/00-总览/78-2027春节开发计划与现行口径.md`](blueprints/00-总览/78-2027春节开发计划与现行口径.md) | 当前执行权威：春节 **Windows + 服务端 P0、Web P1** 计划与 12 月讨论收敛口径 |
 | [`blueprints/10-架构/55-全局架构收敛决议.md`](blueprints/10-架构/55-全局架构收敛决议.md) | 架构唯一事实源（SSOT） |
 
 **全项目默认三句话**：这是新项目，不要考虑旧数据；不要考虑兼容处理；失败了要抛异常而不是兜底。
@@ -61,7 +61,7 @@ cd web && npm install && npm run build && cd ..
 cargo run
 
 # 浏览器打开 http://localhost:3000
-# 默认账号: demo / demo1234
+# 本地开发默认账号: demo / demo1234（仅开发/测试脚本创建，生产迁移不创建）
 ```
 
 > 以上为**本地开发**流程。生产节点（1 vCPU / 512 MB）**不得编译**，见下方「生产部署约束」。
@@ -74,9 +74,9 @@ cargo run
 |------|------|
 | **禁止在节点上编译** | `cargo build --release` 峰值 3–4 GB、`npm run build` 需 0.5–1 GB，必 OOM；二进制与 `web/dist` 由 CI 产出 |
 | **不用 Docker** | daemon 常驻 ~100 MB；用 systemd 直接运行二进制 |
-| **主库不在本机** | PostgreSQL 16 在独立 VPS，应用节点不跑 PG / Redis / 搜索引擎 |
+| **主库不在本机** | PostgreSQL 19 在独立 VPS（SQL 兼容 PG16+ 子集）；应用节点不跑 PG / Redis / 搜索引擎 |
 | **内存护栏** | `MemoryHigh=320M` / `MemoryMax=400M` + 1 GB swap（`vm.swappiness=10`） |
-| **上传与解析** | 单文件上限 50 MiB；文本解析并发 1；bcrypt cost=10 |
+| **上传与解析** | 应用节点处理上限 50 MiB；P1 内容包上限 64 MiB；P0 只上传原始 PDF（不解析）；bcrypt cost=10 |
 
 部署单元与发布流程见 [08-部署和配置](blueprints/90-测试与运维/08-部署和配置.md) §生产运行环境。
 
@@ -84,7 +84,7 @@ cargo run
 
 | 层 | 技术 |
 |----|------|
-| 后端 | Rust 1.91+ / Axum 0.7 / SQLx 0.9 / PostgreSQL 16（主库；⚠️ 当前代码仍为 SQLite 过渡态，见 `blueprints/10-架构/55-全局架构收敛决议.md`） |
+| 后端 | Rust 1.91+ / Axum 0.7（目标 0.8，D-42） / SQLx 0.9 / PostgreSQL 19（主库；SQL 兼容 PG16+ 子集；⚠️ 当前代码仍为 SQLite 过渡态，见 `blueprints/10-架构/55-全局架构收敛决议.md`） |
 | 前端 | React 19 / TypeScript 5.7 / Vite 8 / Tailwind CSS 4 |
 | 认证 | JWT HS256 + bcrypt cost=10（生产；代码默认 12，用 `YUNGE_BCRYPT_COST` 覆盖） |
 | 质量 | color-eyre / tracing-error / clippy (deny unwrap) |
@@ -145,8 +145,10 @@ cd web && npm run dev
 
 ## 项目结构
 
+> **目标目录（`55` D-45 / `79` §4）**：单 crate + `src/base/` + `src/features/`；不引入 Workspace、事件总线。下列为**当前代码过渡态结构**，迁移时按 `79` 收敛。
+
 ```
-├── src/                # Rust 后端
+├── src/                # Rust 后端（当前过渡态；目标见 79 §4）
 │   ├── main.rs         # 入口
 │   ├── config/         # 配置加载
 │   ├── domain/         # 领域实体
