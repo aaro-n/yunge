@@ -1,5 +1,16 @@
 # 前端 PDF 集成 — PDF.js + 文本坐标提取 + 高亮算法
 
+> 🔴 **2026-12-29 补充（存档 E / `55` D-38）**：Web 阅读器 PDF.js 加载参数统一为（防预取拉全本、省 B 类请求）：
+> ```js
+> pdfjsLib.getDocument({
+>   url: signedOrCdnUrl,
+>   rangeChunkSize: 1024 * 1024,  // 1 MB 块，请求数砍 ~85%
+>   disableAutoFetch: true,
+>   disableStream: true,           // 必须 true，否则 disableAutoFetch 失效
+> });
+> ```
+> 令牌放 Query 不走 Cookie；`Referrer-Policy: no-referrer`；阅读令牌 TTL 60 分钟，遇 403/临期静默重签。
+>
 > **定位**：补完 [18-Web前端MVP方案.md](./18-Web前端MVP方案.md) 中只提了一句"用 react-pdf" 的部分。
 > **设计原则**：服务端只存 PDF 纯文字（用于搜索），前端负责**渲染 + 选区文本匹配 + 坐标计算**。
 > **参考基准**：

@@ -654,6 +654,8 @@ pub async fn list_all(
 
 ## 四、中间件实现
 
+> 🔴 **2026-12-29 口径**：以下 Redis Session 示例已废止；现行认证为 **JWT**（`55` D-04）。此代码块仅保留作中间件结构参考，身份来源按 JWT 中间件实现。
+
 ```rust
 // src/middleware/auth.rs
 

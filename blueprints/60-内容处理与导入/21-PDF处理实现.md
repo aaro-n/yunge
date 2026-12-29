@@ -1,9 +1,11 @@
 # PDF 处理实现 — 原文提取 + 并发保护
 
-> **更新日期**：2026-11-29
+> 🔴 **2026-12-29 口径修正（`55` D-27/D-32/D-33）**：PDF/EPUB **提取与归一化在客户端 CLI（`yunge-cli`）完成**，服务端只校验内容包并导入，不在应用节点解析原文件；Web 直传未处理文件当前禁止（`400 cli_package_required`）。**本文正文已按此改写**：提取库选型（§九）、并发=1、panic 隔离、内存预算等细节均属 CLI 实现；服务端侧只有「校验内容包 → 导入 PG 投影」。
 >
-> **定位**：服务端 PDF 处理仅做**纯文字提取**，不提取坐标，不渲染，不修改源文件。
-> **搜索决策（`55` D-30）**：提取文本写入 PG `document_chunks.content_nfc`。默认由 PG 原生 FTS/PGroonga 按语言路由；Tantivy/Groonga 仅为显式可选补缺或全量查询模式。PG 保持正文、版本与 ACL 权威。正文搜索与各模式 PoC 尚未实现；MVP 不承诺离线正文搜索。
+> **更新日期**：2026-11-29（2026-12-29 按 `55` D-27/D-43 改 CLI 口径）
+>
+> **定位**：本文 = **客户端 CLI（`yunge-cli`）的 PDF 提取处理**：纯文字提取 + 页级定位，不提取坐标，不渲染，不修改源文件。服务端不解析原 PDF，只校验内容包并导入。
+> **搜索决策（`55` D-37 / `60` v7.3）**：提取文本写入 PG `document_chunks.content_nfc`。实例级三模式 `native`（默认）/ `pgroonga_full`（用户自装 PGroonga 可选）/ `external`（第三方搜索推迟）。PG 保持 metadata、ACL 与活动版本权威；正文搜索实现随 `60` 契约推进，MVP 不承诺离线正文搜索。
 > **内存预算**：≤ 60MB / 次（Rust 应用 512MB 总量的 ~12%，**同时只允许 1 个 PDF 处理任务**）
 > **参考基准**：
 > - [mozilla/pdf.js](https://github.com/mozilla/pdf.js) `src/display/api.js` — PDF 渲染标准，服务端需提供 `Range` 请求支持按需加载
@@ -15,23 +17,33 @@
 
 ---
 
-## 一、处理范围
+## 一、处理范围（按 `55` D-27/D-43：提取在 CLI，服务端只导入）
 
-### 服务端做
+### CLI 做（`yunge-cli`，用户本机执行）
 
 | 操作 | 使用 crate | 内存 |
 |------|-----------|------|
 | 检测 PDF 是否有文字层 | `pdf-extract` | ~20MB |
 | 提取全文字 | `pdf-extract` | 以真实文件压测 |
-| 存入 PG 用于搜索 | `sqlx` | ~5MB |
+| 归一化 + chunk + 语言检测，生成内容包（D-33） | CLI 自身模块 | 待压测 |
+| 上传内容包 → S3 暂存/校验 → PG 投影 | 上传协议（`07`/`72`） | — |
 
-### 服务端不做（交给前端）
+### 服务端做（只校验与导入）
+
+| 操作 | 说明 |
+|------|------|
+| 校验内容包 manifest/checksum/chunk 不变量 | `55` D-33 / `72` v0.2 |
+| 物化 PG `document_chunks` 投影、绑定 package ref、切换 `active_content_version` | `55` D-33 |
+| 未处理原文件直传 | 返回 `400 cli_package_required`，不解析原文件 |
+
+### 服务端不做（`55` D-27 硬约束：不得绕过 package contract 解析原文件）
 
 | 操作 | 原因 |
 |------|------|
-| PDF 渲染 | 前端 PDF.js 处理 |
-| 高亮坐标计算 | 前端 PDF.js 计算 |
-| 标注叠加显示 | 前端 SVG/Canvas 渲染 |
+| PDF 解析 / 文本提取 | 已下放 CLI，服务端不重复解析 |
+| PDF 渲染 | 客户端处理：Web 用 PDF.js；Windows 用 pdfrx + PDFium（`55` D-43） |
+| 高亮坐标计算 | 客户端计算 |
+| 标注叠加显示 | 客户端 SVG/Flutter 渲染 |
 
 ---
 
@@ -39,7 +51,7 @@
 
 ### 2.0 ⚠️ PDF 解析 Panic 防护（排雷三十七回应）
 
-> **问题**：`pdf-extract` 等第三方 PDF 库遇到畸形/损坏 PDF 时可能直接 `panic!`。如果 `panic = "abort"`，整个进程 SIGABRT 暴毙。攻击者上传恶意 PDF 即可 DoS。
+> **问题**：`pdf-extract` 等第三方 PDF 库遇到畸形/损坏 PDF 时可能直接 `panic!`。如果 `panic = "abort"`，整个进程 SIGABRT 暴毙——现在这里是 `yunge-cli` 本地提取进程崩溃。服务端不再运行提取，其导入侧由内容包校验承担防线（解压防路径穿越/压缩炸弹，`55` D-27）。
 
 ```rust
 // 所有 pdf-extract 调用必须包裹在 catch_unwind 中
@@ -110,6 +122,8 @@ pub struct PageContent {
 ---
 
 ## 三、内存与性能
+
+> **2026-12-29 口径**：提取已下放 `yunge-cli`（D-27）。本节的内存预算、并发=1、panic 隔离与封面像素上限适用于 CLI 进程；服务端导入侧只做 ≤64 MiB 内容包校验与 PG 物化，并发受 PG 池 5 与内存硬预算（`55` §9）约束。3.2b 的「服务端上传去重」是历史实现草图，去重始终以 PG hash 唯一键为准，不依赖应用内存 set。
 
 ### 3.1 内存预算
 
@@ -259,8 +273,9 @@ async fn handle_upload(file: MultipartFile, pool: &PgPool) -> Result<Response, A
 
 ### 3.3 文件大小限制
 
-- 服务端处理上限：**50 MiB**（`55` D-23 N-1；512 MB 节点硬上限）
-- 超过限制的 PDF 应使用 CLI 工具预处理后上传 `.bookpkg`
+- 应用节点上传硬上限：**50 MiB**（`55` D-23 N-1；512 MB 节点）
+- **搜索导入内容包上限：64 MiB**（`55` D-32 / `71` S-15），超大原文件走 S3 暂存，不经过应用节点中转
+- 未处理原文件 Web 直传当前禁止（`400 cli_package_required`）；一律先经 `yunge-cli` 处理为内容包
 
 ### 3.4 封面像素限制
 
@@ -327,26 +342,32 @@ mod tests {
 
 ---
 
-## 五、前端 PDF 方案
+## 五、提取与阅读职责划分（按 `55` D-27/D-43 改写）
 
-服务端只负责文字提取，前端用 **PDF.js** 处理：
+文本提取与阅读分属不同端，都不在服务端：
 
 ```
 ┌─────────────────────────────────────┐
-│         服务端（Rust）               │
+│      yunge-cli（用户本机）           │
 │                                     │
-│  PDF 上传 → pdf-extract 提取纯文本  │
-│              → 保存原文及页定位     │
-│              → 交给所选搜索后端建索引 │
+│  PDF → pdf-extract 提取纯文本        │
+│      → 归一化 + chunk（D-33）        │
+│      → 生成内容包 → 上传 S3 暂存     │
 └─────────────────────────────────────┘
 
 ┌─────────────────────────────────────┐
-│         前端（浏览器）               │
-│                                     │
-│  PDF.js 渲染 PDF                    │
-│  PDF.js 提取文本坐标（前端计算）     │
+│         服务端（Rust）               │
+│  校验内容包 manifest/checksum/chunk  │
+│  → 物化 PG document_chunks 投影      │
+│  → 绑定 package ref / active version │
+└─────────────────────────────────────┘
+
+┌─────────────────────────────────────┐
+│       客户端（Web / Windows）        │
+│  Web：PDF.js 渲染与文本选择          │
+│  Windows：pdfrx + PDFium（`55` D-43）│
 │  用户选择高亮 → 计算坐标 → 存服务端  │
-│  SVG 叠加层渲染高亮标注              │
+│  SVG / Flutter 叠加层渲染高亮        │
 └─────────────────────────────────────┘
 ```
 
@@ -354,15 +375,15 @@ mod tests {
 
 ## 六、高级策略与风险应对（基于 `pdf.js` 和 `xournalpp` 分析新增）
 
-### 6.1 处理前后端文本提取不一致
+### 6.1 CLI 提取与客户端选择文本不一致
 
-**风险**：前端 `PDF.js` 提取的文本和后端 `pdf-extract` 提取的文本，在**顺序、空格和换行符**上可能存在细微差异。这会影响 `TextQuoteSelector`（基于文本内容的高亮）的可靠性。
+**风险**：客户端（Web PDF.js / Windows pdfrx）选择文本与 `yunge-cli` 里 `pdf-extract` 提取的文本，在**顺序、空格和换行符**上可能存在细微差异。这会影响 `TextQuoteSelector`（基于文本内容的高亮）的可靠性。
 
 **应对策略**：
 
 1.  **坐标优先，文本为辅**：对于 PDF 高亮，系统应主要依赖前端计算的**坐标**（即 `FragmentSelector` 中的 `viewrect`）来进行存储和渲染。这是最可靠的定位方式。
 2.  **文本作为回退和搜索**：`TextQuoteSelector` 中存储的 `exact`（高亮文本）和 `prefix`/`suffix`（上下文）主要用于：
-    *   **全文搜索**：按 `55` D-30 默认使用 PG 原生 FTS/PGroonga 按语言路由；显式选用 Tantivy/Groonga 外部模式时，PG 仍复核 ACL、版本与 `content_nfc`。正文搜索仍待 PoC 与实现。
+    *   **全文搜索**：按 `55` D-37 / `60` v7.3 三模式——`native` 默认、`pgroonga_full` 可选、`external` 推迟；任何模式下 PG 都复核 ACL、版本与 `content_nfc`。正文搜索实现随 `60` 契约推进。
     *   **跨文档迁移**：如果用户将标注导出并尝试应用到另一个版本的 PDF 上，文本匹配是唯一可能成功的定位方式。
     .
 3.  **文本规范化**：搜索 normalizer 以 `60` §5 为唯一规范。标注定位文本与搜索索引文本是不同契约，不得自行删除换行、改大小写后覆盖 `content_nfc` 或 W3C selector 原文。
@@ -376,10 +397,9 @@ mod tests {
     *   API 在返回文档元数据时，应包含此标记。
     *   前端 UI 收到此标记后，可以告知用户“这是一本扫描版书籍，无法进行文本搜索或高亮”，但用户仍然可以进行**区域标注**（如画框、手绘）。
 
-2.  **未来演进 (Phase 2)：集成 OCR**
-    *   当检测到扫描版 PDF 时，服务端可将其放入一个后台任务队列。
-    *   由一个独立的 Worker 进程调用 OCR 引擎（如 **Tesseract**）对 PDF 图像进行文字识别。
-    *   OCR 完成后，将识别出的文本和坐标信息写回 `document_content` 表和 `annotations` 表，从而使扫描版 PDF 变得“可搜索”和“可高亮”。
+2.  **未来演进 (Phase 2)：OCR 预处理（不在服务端）**
+    *   扫描版 PDF 由**用户自行用 OCR 工具处理**（或 CLI 后续提供 OCR 前置步骤），产成含文字层的 PDF 或直接产出 OCR 文本。
+    *   OCR 文本经 `yunge-cli` 提取/归一化/chunk 后随内容包上传；服务端不运行 OCR（`55` D-27：服务端不解析原文件，OCR 负担在原文件侧）。
 
 ---
 
@@ -407,7 +427,7 @@ pub fn safe_process_pdf(
 
 | 文档 | 使用本模块 | 备注 |
 |------|-----------|------|
-| `03-技术架构.md` | 服务端处理能力边界表 ↔ `process_pdf` 返回 `PdfType::Scanned` | |
+| `03-技术架构.md` | 处理能力边界表 ↔ `process_pdf` 返回 `PdfType::Scanned`（`process_pdf` 现由 `yunge-cli` 执行） | |
 | `04-数据库设计.md` | `process_pdf` → 保存原文和页定位；搜索索引 schema 待后端选型 | |
 | `06-Rust项目结构.md` | 代码放入 `src/pdf/extract.rs` | — |
 | `51-模块化切割方案.md` | pdf/ 模块权威归属 | 纯函数模块，只依赖 util |
@@ -417,8 +437,8 @@ pub fn safe_process_pdf(
 
 ## 九、PDF 库选型对比（并入原 22-PDF库选型.md）
 
-> **服务端只需要**：从 PDF 提取原文并保留页级定位，以及按搜索契约提交索引。
-> **不需要**：坐标提取、渲染、写回 PDF；这些由前端 PDF.js 负责。
+> **CLI 只需要**：从 PDF 提取原文并保留页级定位，按 D-33 生成内容包（`content.txt` + `chunks.jsonl`）；服务端只导入内容包。
+> **不需要**：坐标提取、渲染、写回 PDF；这些由客户端负责（Web PDF.js / Windows pdfrx，`55` D-43）。
 
 | 库 | 版本 | 纯文本提取 | 坐标提取 | 纯 Rust | 许可证 | 结论 |
 | :-- | :-- | :-- | :-- | :--: | :-- | :-- |
@@ -427,7 +447,7 @@ pub fn safe_process_pdf(
 | **lopdf** | 0.44 | ⚠️ 手动解析 | ⚠️ 手动 | ✅ | MIT | 仅底层工具 |
 | **mupdf-sys** | 绑定 | ✅ | ✅ | ❌ C 绑定 | AGPL | 不采用 |
 
-**为什么选 `pdf-extract`**：API 简单（`extract_text` / `extract_text_by_pages`）、与 lopdf 同源、无需处理坐标，符合服务端只做纯文字提取的边界。
+**为什么选 `pdf-extract`**：API 简单（`extract_text` / `extract_text_by_pages`）、与 lopdf 同源、无需处理坐标，符合 CLI 纯文字提取、服务端只导入的边界。
 
 ```toml
 [dependencies]

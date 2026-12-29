@@ -1,7 +1,9 @@
 # EPUB 处理实现 — 章节解析 + 原文提取 + CFI 生成
 
-> **定位**：服务端 EPUB 处理仅做**章节解析与原文提取**，不渲染、不生成 CFI 给阅读器，也不承担在线搜索分词。
-> **搜索决策（`55` D-30）**：正文和章节资源定位保存在 PG；默认由 PG 原生 FTS/PGroonga 按语言路由。Tantivy/Groonga 仅为显式可选补缺或全量查询模式，PG 仍负责正文、版本与 ACL 权威。正文搜索与各模式 PoC 尚未实现；MVP 不承诺离线正文搜索。
+> 🔴 **2026-12-29 口径修正（`55` D-27/D-32/D-33）**：**本文正文已按 CLI 口径改写**——EPUB 的章节解析与原文提取由 `yunge-cli` 在用户本机完成，服务端只校验内容包并导入，不解析原文件；Web 直传未处理文件当前禁止（`400 cli_package_required`）。
+>
+> **定位**：本文 = **客户端 CLI（`yunge-cli`）的 EPUB 处理**：章节解析 + 原文提取 + 页级定位，不渲染、不生成 CFI 给阅读器；服务端不解析原 EPUB。
+> **搜索决策（`55` D-37 / `60` v7.3）**：正文和章节资源定位保存在 PG。实例级三模式 `native`（默认）/ `pgroonga_full`（用户自装 PGroonga 可选）/ `external`（第三方搜索推迟）。PG 保持 metadata、ACL 与活动版本权威；正文搜索实现随 `60` 契约推进，MVP 不承诺离线正文搜索。
 > **内存预算**：≤ 30MB（比 PDF 文本提取更轻）
 > **参考基准**：
 > - [gotson/komga](https://github.com/gotson/komga) `komga/src/main/kotlin/org/gotson/komga/domain/model/Book.kt` — EPUB 章节切分 + 元数据提取（Kotlin）
@@ -10,14 +12,14 @@
 > - [readium/swift-toolkit](https://github.com/readium/swift-toolkit) `Sources/Streamer/Parser/` — Parser 组合模式（`CompositePublicationParser` → `EpubParser`/`PdfParser`/`CbzParser`）
 > - [edrlab/r2-streamer-js](https://github.com/edrlab/r2-streamer-js) `src/parser/` + `src/http/server.ts` — Publication Server 的 JS 参考实现（流式解包）
 > - [janeczku/calibre-web](https://github.com/janeczku/calibre-web.git) `cps/editbooks.py` — MOBI→EPUB 转换
-> - **[53-技术吸收与溯源指南.md](../95-参考与研究/53-技术吸收与溯源指南.md)** — Kavita CSS 强隔离与双层宽容模式在服务端的集成设计
-> **更新日期**：2026-11-18
+> - **[53-技术吸收与溯源指南.md](../95-参考与研究/53-技术吸收与溯源指南.md)** — Kavita CSS 强隔离与双层宽容模式的集成设计（客户端渲染参考）
+> **更新日期**：2026-11-18（2026-12-29 按 `55` D-27/D-43 改 CLI 口径）
 
 ---
 
 ## 一、处理范围
 
-### 服务端做
+### CLI 做（`yunge-cli`，用户本机执行）
 
 | 操作 | 使用 crate | 内存 |
 |------|-----------|------|
@@ -25,17 +27,27 @@
 | 提取封面 | `epub` + `image` | ~10MB |
 | 提取目录 (TOC) | `epub` | ~2MB |
 | 提取纯文本 | `scraper` + `quick-xml` | ~15MB |
-| 在线搜索 | 默认 PG 原生 FTS/PGroonga 按语言路由；Tantivy/Groonga 仅为显式外部模式（PoC 待验） | EPUB parser 只产出原文和定位，不生成 tokens |
-| 存入 PG | `sqlx` | ~5MB |
+| 归一化 + chunk + 语言检测，生成内容包（D-33） | CLI 自身模块 | 待压测 |
+| 上传内容包 → S3 暂存/校验 → PG 投影 | 上传协议（`07`/`72`） | — |
 
-### 服务端不做（交给前端）
+EPUB parser 只产出原文和定位，不生成 tokens（搜索侧按 `60` v7.3 三模式执行：`native` 默认 / `pgroonga_full` 可选 / `external` 推迟）。
+
+### 服务端做（只校验与导入）
+
+| 操作 | 说明 |
+|------|------|
+| 校验内容包 manifest/checksum/chunk 不变量 | `55` D-33 / `72` v0.2 |
+| 物化 PG `document_chunks` 投影、绑定 package ref、切换 `active_content_version` | `55` D-33 |
+| 未处理原文件直传 | 返回 `400 cli_package_required`，不解析原文件 |
+
+### 服务端不做（`55` D-27 硬约束：不得绕过 package contract 解析原文件）
 
 | 操作 | 原因 |
 |------|------|
-| EPUB 渲染 | 前端 epub.js 处理 |
-| 高亮坐标计算 | 前端 epub.js 计算 |
-| CFI 生成 | 前端阅读时实时计算 |
-| 字体处理 | 前端负责 |
+| EPUB 解析 / 章节提取 | 已下放 CLI |
+| EPUB 渲染 | 客户端处理：Web 用 epub.js；Windows 用 Flutter（`55` D-43） |
+| CFI 生成 | 客户端阅读时实时计算（§九） |
+| 字体处理 | 客户端负责 |
 
 ### 未来扩展：SMIL / Media Overlays 解析（有声书支持）
 
@@ -531,6 +543,8 @@ pub fn calculate_positions(chapters: &[EpubChapter]) -> Vec<WebPubPosition> {
 
 ### 4.8 整合到 Service
 
+> **2026-12-29 口径**：以下 `process_epub_upload` 服务端整合代码为历史草图，**已废止**。按 `55` D-27/D-32，提取与归一化在 `yunge-cli` 完成，服务端整合路径改为「校验内容包 → 物化 `document_chunks` 投影 → 绑定 package ref / 切换 `active_content_version`」（见 `72` v0.2）。此段保留仅为演进对照，不代表现行实现。
+
 ```rust
 // src/service/document_service.rs (续)
 
@@ -685,41 +699,47 @@ mod tests {
 
 ---
 
-## 八、前端 EPUB 方案
+## 八、提取与阅读职责划分（按 `55` D-27/D-43 改写）
 
-服务端只负责文字提取，前端用 **epub.js** 处理：
+文本提取与阅读分属不同端，都不在服务端：
 
 ```
 ┌─────────────────────────────────────┐
-│         服务端（Rust）               │
+│      yunge-cli（用户本机）           │
 │                                     │
-│  EPUB 上传 → epub-rs 解析          │
-│           → scraper 去 HTML 标签    │
-│           → 保存章节原文与定位       │
-│           → 交给选定搜索后端建索引   │
+│  EPUB → epub-rs 解析                │
+│       → scraper 去 HTML 标签        │
+│       → 归一化 + chunk（D-33）       │
+│       → 生成内容包 → 上传 S3 暂存   │
 └─────────────────────────────────────┘
 
 ┌─────────────────────────────────────┐
-│         前端（浏览器）               │
-│                                     │
-│  epub.js 渲染 EPUB                  │
-│  epub.js 提取 DOM Range 坐标        │
+│         服务端（Rust）               │
+│  校验内容包 manifest/checksum/chunk  │
+│  → 物化 PG document_chunks 投影      │
+│  → 绑定 package ref / active version │
+└─────────────────────────────────────┘
+
+┌─────────────────────────────────────┐
+│       客户端（Web / Windows）        │
+│  Web：epub.js 渲染与 DOM Range 坐标  │
+│  Windows：Flutter（`55` D-43）       │
 │  用户选择高亮 → 计算 CFI → 存服务端  │
-│  SVG/iframe 叠加层渲染高亮           │
+│  SVG/iframe / Flutter 叠加层渲染高亮 │
 └─────────────────────────────────────┘
 ```
 
 ---
 
-## 九、CFI 生成（前端职责，服务端不实现）
+## 九、CFI 生成（客户端职责；服务端只存储）
 
-**CFI**（Canonical Fragment Identifier）是 EPUB 标准的位置标识，epub.js 自动生成：
+**CFI**（Canonical Fragment Identifier）是 EPUB 标准的位置标识，由阅读客户端（Web epub.js / Windows Flutter）自动生成：
 
 ```
 epubcfi(/6/8[chap04ref]!/4/2/1:0)
 ```
 
-服务端只在数据模型中支持 CssSelector 即可，具体 CFI 字符串由前端在选择高亮时生成并上传。
+服务端只在数据模型中支持 CssSelector 存储即可，具体 CFI 字符串由客户端在选择高亮时生成并上传。
 
 ---
 
@@ -743,9 +763,9 @@ pub fn safe_process_epub(path: &Path)
 
 | 文档 | 关系 |
 |------|------|
-| `03-技术架构.md` | 服务端处理能力边界表 ↔ `EpubType::TextLayer / Corrupted` |
+| `03-技术架构.md` | 处理能力边界表 ↔ `EpubType::TextLayer / Corrupted`（提取由 `yunge-cli` 执行） |
 | `04-数据库设计.md` | 保存章节原文和资源定位；搜索索引 schema 待选定 backend 后确定 |
 | `06-Rust项目结构.md` | 代码放入 `src/domain/epub.rs` + `src/epub/extract.rs` |
-| `14-导入CLI工具.md` | CLI 处理 >100MB / 加密 / 重型 EPUB |
+| `14-导入CLI工具.md` | CLI 是唯一提取/产包入口（D-27/D-32）；超大原文件走 S3 暂存，加密/重型 EPUB 同样由 CLI 负责 |
 | `20-数据模型实现.md` | `Locator` fragments 支持 `"#chapter1"` 格式（EPUB 锚点） |
 | `21-PDF处理实现.md` | 同模块（§九 含原 22 的 PDF 库选型） |

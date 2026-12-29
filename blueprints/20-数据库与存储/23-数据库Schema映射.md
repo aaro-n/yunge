@@ -543,13 +543,16 @@ async fn authenticate_api_key(
         }
     }
 
-    // 5. 更新最后使用时间（异步，不阻塞请求）
-    let _ = sqlx::query!(
+    // 5. 更新最后使用时间（异步，不阻塞请求；失败显式记录，不影响认证结果）
+    if let Err(e) = sqlx::query!(
         "UPDATE api_keys SET last_used_at = NOW() WHERE key_hash = $1",
         hash_str
     )
     .execute(pool)
-    .await;
+    .await
+    {
+        tracing::debug!(error = %e, "api_key_last_used_update_failed");
+    }
 
     Ok(UserContext { user_id: row.user_id })
 }

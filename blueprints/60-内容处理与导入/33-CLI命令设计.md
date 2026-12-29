@@ -824,3 +824,9 @@ Client (book-import CLI)              Server (book-server)
 ```
 
 > **依赖**：`Cargo.toml` 添加 `tus-async` (Rust TUS client crate)，服务端可参考 `axum` + `tower-http` 的 `Body::channel()` 流式读取。
+
+---
+
+## 2026-12 追加：命令形态演进指针
+
+- 12 月讨论定稿的命令形态为 `yunge-cli ingest` / `yunge-cli enrich` 解耦（不重提 PDF、主包不变）；六阶段流水线、产物清单、探针隔离规则详见 `14-导入CLI工具.md` 尾部"2026-12 追加"节与 `99-归档/2026-12-29-春节前集中讨论/D`。本文件的 `book-import` 子命令树在 CLI 重写时向该形态靠拢，包契约以 `72` 为准。

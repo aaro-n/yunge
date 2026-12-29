@@ -673,3 +673,19 @@ pub fn validate_against_schema(json: &serde_json::Value) -> Result<(), AppError>
 | `body.format` | 必须是合法 MIME | Phase 2 |
 | `refinedBy` | 嵌套选择器递归验证 | Phase 2 |
 | `RangeSelector` | startSelector 和 endSelector 都有效 | Phase 2 |
+
+
+---
+
+## 2026-12 追加：批注系统参考与数据模型结论（12 月讨论，存档 `99-归档/2026-12-29-春节前集中讨论/C` §12.3）
+
+1. **成熟参考项目（后续实现前先读）**：
+   - **Zotero Reader + SDT**（第一优先）：批注独立存数据库不改原 PDF；批注对象/颜色/文本范围；批注转笔记并保留原文位置；`zotero/structured-document-text` 的规范化文档树/页面映射/来源锚点思路，对"PDF/EPUB 统一定位"最有价值。
+   - **KOReader**（第二优先）：触摸选词、高亮管理、内部高亮与嵌入 PDF 批注的区分。
+   - **PDF.js Annotation Editor**（Web 实现参考）：浏览器端坐标与批注渲染——但**不用其内部数据结构当云阁统一模型**。
+   - **Xournal++**（手写参考）：Stroke/压力/轨迹、图形批注、`.xopp` 分离存储思路——不照搬 `.xopp` 格式。
+2. **批注类型候选清单**：Highlight / Underline / Strikeout / Note / Bookmark / Ink / Rectangle-Area / TextBox / Image。文本批注靠文本锚点（selected_text + prefix/suffix + TextQuoteSelector），手写批注靠页面几何坐标和笔迹。**云阁自己的批注数据为权威，PDF 标准批注只作导入/导出/兼容层。**
+3. **平板手写**：文字批注参考 W3C Web Annotation；手写存矢量笔迹（PDF 有 Ink 批注类型）；现成组件是否支持需实测。
+4. **换版本后迁移批注**：同时保存引文及前后文（TextQuoteSelector）和位置；新版先按引文找，找不到列给人确认；扫描版只能靠页码和坐标。
+5. **离线同步冲突**：每条批注一个 UUID + 更新时间 + 软删除；不同条目自动合并；同一条两边都改就保留两份。
+6. **与春节 MVP 的关系**：Windows 高亮先用最小定位字段（`document_id/document_version/page_index/selected_text/prefix_text/suffix_text/normalized_rect/annotation_content/created_at`）实测，再决定是否升级到 W3C 多选择器。

@@ -4,7 +4,7 @@
 > **核心标准**：**W3C Web Annotation** + **OPDS Progression 草案**。前者定义标注/高亮/书签的数据模型，后者定义阅读进度的交换格式。
 > **辅助实现**：Readium Locator 用于内部位置定位（被 W3C Annotation 的 `target` 和 OPDS Progression 的 `locator` 字段引用），开发者无需直接操作 Locator 结构。
 > **版本**：`v1`（`/api/v1/` 前缀）
-> **⏸ 正文搜索接口冻结（2026-11-16）**：`POST /api/v1/search` 的检索能力仍待 3 项决策（见 `54-搜索架构ADR与PoC.md` §14）；**内容同步契约（`raw_text` 下发）已定，不受影响**。
+> **✅ 正文搜索接口（2026-12-29 更新）**：`POST /api/v1/search` 的检索能力已由 `71` S-A~S-E 定案（实例级三模式 `native`/`pgroonga_full`/`external`，offset/limit 分页）；契约见 `60` v7.3。**内容同步契约（`raw_text` 下发）不受影响**。
 > **参考基准**：
 > - [w3c/web-annotation](https://github.com/w3c/web-annotation) `model/wd/index.html` — W3C Web Annotation 规范
 > - [opds-community/drafts](https://github.com/opds-community/drafts.git) `opds-progression-1.0.md` — OPDS Progression 草案

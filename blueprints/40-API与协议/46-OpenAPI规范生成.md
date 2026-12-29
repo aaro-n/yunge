@@ -180,7 +180,7 @@ impl Modify for SecurityAddon {
         (name = "documents", description = "文档：上传 / 列表 / 详情 / 封面"),
         (name = "annotations", description = "标注：高亮 / 注释 / 书签（W3C Web Annotation）"),
         (name = "progression", description = "阅读进度（OPDS Progression 草案）"),
-        (name = "search", description = "计划中的正文全文搜索 API；backend、查询语义与语言覆盖待 PoC 验证，当前未实现"),
+        (name = "search", description = "计划中的正文全文搜索 API；按 `55` D-37 三模式（`native` 默认 / `pgroonga_full` 可选 / `external` 推迟），随 `60` v7.3 契约推进，当前未实现"),
         (name = "sync", description = "增量同步：标注的 Pull / Push"),
         (name = "opds", description = "OPDS 1.2 / 2.0 标准协议"),
     ),

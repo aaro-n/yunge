@@ -14,12 +14,16 @@
 
 > **OPDS 只管发现和分发，同步由自建扩展 API 负责。**
 > **OPDS 标准只做三件事：浏览书目、搜索内容、获取文件。没有同步功能。**
-> **搜索状态更新（2026-11-18）**：OPDS/正文搜索尚未实现；若实现，客户端提交原始查询，文本分析交给选定的 PG 搜索能力或第三方引擎。后端和查询语义待 `54-搜索架构ADR与PoC.md` §15 的 PoC 决定。
+> **搜索状态更新（2026-12-29）**：正文搜索端点契约以 `30-搜索/60-搜索语义与后端契约.md`（v7.3）/`71`/`72`/`73` 为准（`54` §15 为历史讨论）；口径：**PG 优先**（`native` 默认、PGroonga 用户自装可选、第三方推迟，`55` D-37）。
+> **错误响应格式（2026-12-29 拍板，`55` D-41）**：全站错误一次改为 **RFC 9457 Problem Details**（`application/problem+json`，`type/title/status/detail`），取代旧 `{"error","type","status"}`；5xx 脱敏不变。
+> **文件读取 API（S3 v5，`55` D-38）**：服务端统一返回完整 URL 列表（`{ expires_at, files: [{ name, url }] }`），由服务端决定走 `direct_s3`（预签名 URL 直连）还是 `edge_cdn`（边缘缓存），客户端只认最终 URL；PDF.js 用 1 MB Range 块，详见 `20-数据库与存储/16` 头部与 `99-归档/…/E`。
+> **OPDS 下载**：`GET /opds/v1.2/download/{book_id}` 校验身份后 `302` 跳 15 分钟预签名 URL（零服务器带宽）。
+> **Axum 路由语法（`55` D-42）**：升级 0.8 后路径参数为 `{id}`/`{*rest}`；升级任务完成前新代码仍按 0.7 的 `:id`/`*rest` 写。
 
 | 原则 | 说明 |
 |------|------|
 | **OPDS 主干** | OPDS 1.2 / 2.0 — 书目发现、正文搜索 API 目标草案、文件获取（正文搜索未实现；不含同步） |
-| **扩展协议** | RESTful JSON — 上传、管理；正文搜索端点与后端契约待选型 |
+| **扩展协议** | RESTful JSON — 上传、管理；正文搜索端点契约见 `60` v7.3/`71`（实例级三模式 `native`/`pgroonga_full`/`external`） |
 | **同步协议** | Readium Locator（进度定位） + W3C Web Annotation（高亮/注释） |
 | **兼容同步** | KOReader Sync Protocol + WebDAV（第三方阅读器进度同步） |
 | **认证** | Bearer SessionToken + API Key（详见 `15-认证与安全.md`） |
@@ -349,7 +353,7 @@ PUT  /api/v1/admin/search/config
 <?xml version="1.0" encoding="UTF-8"?>
 <OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/">
   <ShortName>PDF 图书馆搜索</ShortName>
-  <Description>计划中的 PDF/EPUB 正文全文搜索；中日韩语言覆盖与搜索后端待 PoC 验证</Description>
+  <Description>计划中的 PDF/EPUB 正文全文搜索；按 `55` D-37 三模式（`native` 默认 / `pgroonga_full` 可选 / `external` 推迟），随 `60` v7.3 契约推进，当前未实现</Description>
   <Url type="application/atom+xml"
        template="/opds/catalog/search?q={searchTerms}&amp;page={startPage?}&amp;language={language?}"/>
   <Url type="application/opds+json"
@@ -364,7 +368,7 @@ PUT  /api/v1/admin/search/config
 
 > **目标查询契约**：客户端提交用户输入的原始查询；不要求 Web、Flutter 或第三方 OPDS 客户端预先分词。未来由 Rust API 将查询交给所选 PG 搜索能力或第三方引擎。具体查询语义、后端 tokenizer/analyzer 与字段契约尚未决定；查询是否含空格不得被客户端用于自行切分或改变 API 语义。
 
-> 当前仓库尚未实现 OPDS 正文搜索；此处是候选 API 草案，不是完整冻结的目标契约。当前已实现搜索仅位于 `GET /api/v1/documents/search`，且只搜索书名/作者。搜索后端与 CJK 能力见 `54-搜索架构ADR与PoC.md` §15，尚待 PoC。
+> 当前仓库尚未实现 OPDS 正文搜索；此处是候选 API 草案，不是完整冻结的目标契约。当前已实现搜索仅位于 `GET /api/v1/documents/search`，且只搜索书名/作者。搜索后端与 CJK 能力已定案：`60` v7.3 / `71`（实例级三模式，`55` D-32/D-37）。
 
 - **GET** `/opds/catalog/search?q=人工%20智能&page=1&limit=20`
 - **Accept**: `application/atom+xml`
@@ -843,13 +847,13 @@ pub fn encode_file_key(s3_key: &str) -> String {
 
 > **完整设计见** `15-认证与安全.md`。此处仅列出端点摘要。
 >
-> 认证方案：Session Token（Redis, 7天）+ API Key（SHA256 存储）。不用 JWT。
+> 认证方案：**JWT（HS256，24h，Claims 含 `uid`/`sub`）+ API Key（SHA256 存储）**（`55` D-04）。Session Token（Redis）已废除，仅保留在 `15` 的历史设计记录中。
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | **POST** | `/api/v1/auth/register` | 注册（注册即登录，返回 token） |
-| **POST** | `/api/v1/auth/login` | 登录（返回 token + Set-Cookie） |
-| **POST** | `/api/v1/auth/logout` | 登出（删除 session） |
+| **POST** | `/api/v1/auth/login` | 登录（返回 JWT） |
+| **POST** | `/api/v1/auth/logout` | 登出（客户端丢弃 JWT；服务端无状态，不建黑名单） |
 | **GET** | `/api/v1/auth/me` | 获取当前用户信息 |
 | **PUT** | `/api/v1/auth/password` | 修改密码（踢出所有设备） |
 | **GET** | `/api/v1/auth/api-keys` | 列出 API Key |

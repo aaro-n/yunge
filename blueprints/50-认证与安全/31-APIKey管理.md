@@ -304,7 +304,9 @@ impl<R: ApiKeyRepo> ApiKeyService<R> {
         let id = key.id;
         let ip = ip.to_string();
         tokio::spawn(async move {
-            let _ = repo.record_usage(id, &ip).await;
+            if let Err(e) = repo.record_usage(id, &ip).await {
+                tracing::debug!(error = %e, "api_key_usage_record_failed");
+            }
         });
         Ok(Some(key.user_id))
     }

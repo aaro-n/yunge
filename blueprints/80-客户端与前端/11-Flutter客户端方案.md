@@ -1,16 +1,20 @@
 # Flutter + Rust 客户端方案 — 跨平台离线 PDF 阅读器
 
+> 🔴 **2026-12-29 拍板（`55` D-43）**：Windows 客户端路线定为 **Flutter + pdfrx + PDFium 自研**，从 Phase 3 升级为**春节 P0**（先做 Windows pdfrx 探针，通过后再正式开发）。本文第五章及附录中的 Dart bigram/FTS5 离线搜索方案仍为历史候选，不构成当前实现。
+>
+> 🔴 **春节 MVP 客户端范围（`78` §2）**：登录、查看书库、打开/渲染/翻页 PDF、阅读进度保存恢复、基础书签 CRUD、基础文本高亮、核心数据同步。复杂批注、离线全文搜索、手写不在春节 P0。**五端推进顺序**：Windows → Android（平板+手机）→ macOS/Linux → iOS；Web 独立并行。批注参考项目与类型清单见 `70-标注与同步/25` 尾部追加节。
+>
 > **更新日期**：2026-11-18
 >
 > **状态**：方案文档；Flutter 客户端尚未实现。
 >
-> **当前搜索边界**：在线客户端提交原始查询给 Rust API；默认按 `55` D-30 路由至 PG 原生 FTS/PGroonga，外部 Tantivy/Groonga 仅为显式可选模式。PG 始终是正文、版本与 ACL 权威；客户端显示服务端返回的搜索语义模式。正文搜索尚未实现，各模式 PoC 门槛见 `60`。MVP 不承诺离线正文搜索。
+> **当前搜索边界**：在线客户端提交原始查询给 Rust API；服务端按实例级三模式处理（`55` D-37：`native` 默认 / `pgroonga_full` 可选 / `external` 推迟）。PG 始终是正文、版本与 ACL 权威；客户端显示服务端返回的语义模式。正文搜索尚未实现，各模式验收门槛见 `60` v7.3。MVP 不承诺离线正文搜索。
 >
 > **架构决策权威**：`55` D-30 与 `60`。本文第五章及附录中的 Dart bigram/FTS5 方案仅为离线搜索历史候选，不构成当前实现或在线 token 契约。
 >
 > **参考基准**：[tauri-apps/tauri](https://github.com/tauri-apps/tauri) — Tauri 是桌面端高质量备选方案。其 `ARCHITECTURE.md` 分层 IPC 设计（InvokeHandler → tauri-runtime → WRY → TAO）、`ipc/authority.rs` ACL 权限系统、`tauri-bundler` 跨平台打包、`tauri-plugin` 插件接口均为 Rust+WebView 混合架构的权威参考。见 `53-技术吸收与溯源指南.md` #46。
 
-> ⚠️ 在线后端尚未选定或实现；PG 核心 FTS、PG CJK 扩展/方案、第三方引擎都需要实际部署和语料 PoC。Flutter 不直连 PG/搜索引擎、不持有其管理密钥。
+> ⚠️ 正文搜索尚未实现；默认 `native`（PG 原生 FTS），`pgroonga_full`/`external` 待用户自装/启用后再验收（`55` D-37）。Flutter 不直连 PG/搜索引擎、不持有其管理密钥。
 
 ## 一、客户端与搜索职责
 
@@ -84,7 +88,7 @@ Future<void> savePages(Database db, String documentId, List<PageContent> pages) 
 |---|---|---|
 | UI | Flutter stable + Material 3 | 跨平台界面 |
 | 状态管理 | Riverpod | UI、账户和同步状态 |
-| PDF 阅读 | `syncfusion_flutter_pdfviewer` 或替代库 | 需验证平台覆盖、许可及标注能力 |
+| PDF 阅读 | **pdfrx + PDFium**（`55` D-43 已拍板） | Windows 探针先行；Syncfusion 仅商业备选（见 `03`） |
 | 本地数据库 | `package:sqlite3` 3.x（+ `drift` 可选） | 原文、标注、书签、进度及同步游标；未来离线全文搜索需另行选型 |
 | HTTP | `dio` | 鉴权、超时、重试、上传下载 |
 | 路由 | `go_router` | 声明式路由 |
@@ -132,7 +136,7 @@ rust/                              # 仅在确需本地 Rust 能力时添加 FFI
 |------|------|------|
 | **框架** | Flutter stable | 版本以实际实现时的 stable 版本和平台矩阵为准 |
 | **状态管理** | Riverpod | 管理认证、文档、阅读器和同步状态 |
-| **PDF 渲染** | `syncfusion_flutter_pdfviewer` 或替代库 | 需验证平台覆盖、许可和标注能力 |
+| **PDF 渲染** | **pdfrx + PDFium**（`55` D-43 已拍板） | 六平台同一引擎；Windows 探针先行，备选见 `03` |
 | **本地数据库** | `package:sqlite3` 3.x + `drift` | 原文、标注、书签、进度及同步游标；离线正文索引未纳入当前 MVP 决策 |
 | **HTTP 客户端** | `dio` | 拦截器、超时、重试、上传下载 |
 | **路由** | `go_router` | 声明式路由和深度链接 |
@@ -187,7 +191,7 @@ dependencies:
 
   flutter_riverpod: ^2.5
   riverpod_annotation: ^2.3
-  syncfusion_flutter_pdfviewer: ^25.1
+  pdfrx: ^3.9        # `55` D-43 拍板：Flutter + PDFium；Syncfusion 仅商业备选（见 `03`）
   sqlite3: ^3.9        # hooks 自带含 FTS5 的 SQLite；勿用 sqflite/sqlite3_flutter_libs
   drift: ^2.18
   sqlite3_flutter_libs: ^0.5

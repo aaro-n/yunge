@@ -65,9 +65,9 @@ React 19 + TypeScript 5.7
 ├── SSE: @microsoft/fetch-event-source（支持 JWT Header 的 SSE）★
 │     📖 来源：[Azure/fetch-event-source](https://github.com/Azure/fetch-event-source)
 │     `src/index.ts` — `fetchEventSource(url, { headers, signal, onmessage })`
-├── 拖拽上传: react-dropzone（零样式，仅 hooks）
+├── 拖拽上传: react-dropzone（零样式，仅 hooks；只收 `yunge-cli` 产生的**内容包**，原始 PDF/EPUB 直传返回 `400 cli_package_required`）
 ├── 表单: react-hook-form + zod
-└── 搜索：当前仅元数据搜索；未来正文搜索提交原始查询，由选定的服务端 backend 处理。客户端不承担在线分词；正文搜索尚未实现
+└── 搜索：当前仅元数据搜索；正文搜索提交原始查询，由服务端按三模式处理（`native` 默认 / `pgroonga_full` 可选 / `external` 推迟，`55` D-37）。客户端不承担在线分词；正文搜索实现随 `60` v7.3 契约推进
 ```
 
 ### 2.3 为什么是这些？
@@ -242,7 +242,7 @@ function RequireAdmin({ children }: { children: React.ReactNode }) {
 | `/register` | 注册页 | 邮箱 + 用户名 + 密码 |
 | `/` | 首页 | 最近阅读（封面 + 进度条）、快捷搜索、简单统计 |
 | `/library` | 书架 | 分页网格（缩略图 + 标题）、排序、上传按钮 |
-| `/search` | 搜索 | 提交原始查询；当前实现仅书名/作者检索，正文片段功能待全文搜索落地 |
+| `/search` | 搜索 | 提交原始查询；当前实现仅书名/作者检索，正文片段随正文搜索（`60` v7.3 三模式）落地 |
 | `/books/:id` | 书详情 | 元数据、页码列表、标注列表 |
 | `/read/:id` | 阅读器 | PDF 渲染、翻页、高亮/注释（详见 §六） |
 | `/settings` | 设置 | 修改密码、API Key 管理、主题切换 |
@@ -747,7 +747,7 @@ Koodo Reader src/components/             本项目对应位置
 
 ### 8.1 搜索请求契约
 
-Web 在线搜索直接发送原始查询文本，由服务端按部署时选择的搜索后端和 tokenizer 规范化及查询。Web 不加载 Jieba WASM 作为必需依赖；任何客户端侧分词只允许作为不改变 API 查询语义的可选输入辅助。
+Web 在线搜索直接发送原始查询文本，由服务端按实例级三模式规范化及查询：`native`（PG 原生 FTS，默认）/ `pgroonga_full`（用户自装 PGroonga 后全库启用）/ `external`（第三方搜索推迟；`55` D-37 / `60` v7.3）。Web 不加载分词 WASM 作为必需依赖；任何客户端侧分词只允许作为不改变 API 查询语义的可选输入辅助。
 
 ```typescript
 // 将用户输入原样提交；后端负责权限过滤、规范化、搜索和稳定分页。
@@ -757,7 +757,7 @@ export async function searchDocuments(rawQuery: string) {
 }
 ```
 
-> 当前项目实际仅有书名/作者搜索 `GET /api/v1/documents/search`，正文搜索路由尚未实现；上例是未来正文搜索契约，不应视为现有 endpoint。
+> 当前项目实际仅有书名/作者搜索 `GET /api/v1/documents/search`，正文搜索路由未实现（实现随 `60` v7.3 / `55` D-37 推进）；上例是未来正文搜索契约，不应视为现有 endpoint。
 
 > 搜索 API 接收原始查询；历史 WASM worker 示例不作为当前实现要求。
 
@@ -1006,7 +1006,7 @@ fn extract_static_files() {
 
     // 清理旧文件 + 解压新文件
     if Path::new(STATIC_DIR).exists() {
-        let _ = fs::remove_dir_all(STATIC_DIR);
+        fs::remove_dir_all(STATIC_DIR).unwrap();
     }
     fs::create_dir_all(STATIC_DIR).unwrap();
     archive.unpack(STATIC_DIR).unwrap();
@@ -1074,7 +1074,7 @@ tower-http = { version = "0.6", features = ["fs"] }
 | PDF 阅读器 | ReaderPage（预览图 + react-pdf 替换） |
 | 简单搜索 | SearchPage（原始查询；当前仅元数据搜索） |
 | 书详情 | BookDetailPage |
-| 文件上传 | LibraryPage 上传按钮 |
+| 文件上传 | LibraryPage 上传按钮（只收 `yunge-cli` 内容包；原始文件直传 `400 cli_package_required`） |
 
 ### Phase 2（1 周）
 
@@ -1103,7 +1103,7 @@ tower-http = { version = "0.6", features = ["fs"] }
 | 首页加载 | <2s | Vite code-split，PDF 阅读器按需加载 |
 | 翻页响应 | <200ms | 预览图秒开，PDF 后台替换 |
 | 书架 1000 本书 | <100ms 渲染 | @tanstack/virtual 虚拟滚动 |
-| 搜索响应 | 目标值，需基准验证 | 原始查询 API；目标 backend/tokenizer 未定，当前仅元数据 LIKE |
+| 搜索响应 | 目标值，需基准验证 | 原始查询 API；默认 `native` PG FTS（`55` D-37），正文搜索未实现 |
 | 打包体积 | <500KB（首屏） | shadcn/ui 按需引入，不装大型 UI 库 |
 
 ---
@@ -1113,7 +1113,7 @@ tower-http = { version = "0.6", features = ["fs"] }
 | 文档 | 相关内容 | 本文档补充 |
 |------|---------|-----------|
 | `03-技术架构.md` | React Web 客户端层 | 完整技术栈 + 项目结构 |
-| `05-分词搜索方案.md` | 客户端提交原始查询；正文 backend/analyzer 待 PoC | 正文搜索尚未实现；不要求 SearchBar 分词 |
+| `05-分词搜索方案.md` | 客户端提交原始查询 | 正文搜索按三模式（`55` D-37 / `60` v7.3），实现随契约推进；不要求 SearchBar 分词 |
 | `07-API接口定义.md` | 所有 API 端点 | fetch 封装 + useApi hook |
 | `15-认证与安全.md` | Session + CSRF | authStore + CSRF token 读取 |
 | `16-S3存储方案.md` | 签名 URL + /files 代理 | ReaderPage 两层渲染 + 302 处理 |
