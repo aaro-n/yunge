@@ -2,7 +2,7 @@
 
 > 更新时间: 2026-12-29
 > 历史计划参考: `blueprints/00-总览/52-MVP最小可运行计划.md`（未按当前代码状态重排，不是当前执行清单）
-> **当前执行权威**: `blueprints/00-总览/78-2027春节开发计划与现行口径.md`（春节 **Windows + 服务端 P0、Web P1**）；`26`/`76` 为历史
+> **当前执行权威**: `blueprints/00-总览/78-2027春节开发计划与现行口径.md`（春节 **Windows 基础客户端 + 服务端 API P0；服务端不要求网页；Web 可选/最好有，不进 P0 验收**）；`26`/`76` 为历史
 > **架构唯一事实源**: `blueprints/10-架构/55-全局架构收敛决议.md`（含 2026-12-29 §1A；与其余蓝图冲突时以此为准）
 > **协作入口**: 根目录 `AGENTS.md`（硬红线）+ `CURRENT.md`（当前任务单）
 > ⚠️ **Greenfield 声明（`55` D-54）**：当前 `src/`、`web/` 为旧实现，已全部废弃；下文“当前代码状态”均只作历史记录，新实现按 `79` 从空白重建。
@@ -15,7 +15,7 @@
 - 12 月六块讨论已整理归档：`blueprints/99-归档/2026-12-29-春节前集中讨论/`（A 春节计划 / B 开发者背景 / C 架构收敛史 / D 搜索分词 / E S3 v5 / F 基座门禁）。
 - 新增 `00/78` 执行权威、根 `AGENTS.md`/`CURRENT.md`；`55` 新增 §1A D-34～D-40；`01/02/16/26` 与索引已同步。
 - 代码状态未变：仍为 SQLite 过渡态，**PG baseline 迁移（`55` §7）仍是 P0 前置**。
-- 已拍板（2026-12-29，`55` D-41~D-50）：① 错误体一次改为 RFC 9457；② Axum 0.7 → 0.8 单独任务升级；③ Windows 客户端 = **Flutter + pdfrx + PDFium 自研**（春节 P0）；④ 春节范围 = **Windows + 服务端 P0，Web P1**；⑤ PG 基线改 **PostgreSQL 19**；⑥ P0 baseline 只含 users/documents/progressions/bookmarks/highlights。
+- 已拍板（2026-12-29，`55` D-41~D-50）：① 错误体一次改为 RFC 9457；② Axum 0.7 → 0.8 单独任务升级；③ Windows 客户端 = **Flutter + pdfrx + PDFium 自研**（春节 P0）；④ 春节范围 = **Windows 基础客户端 + 服务端 API P0；服务端不要求网页；Web 可选/最好有（不进 P0 验收，见 D-55）**；⑤ PG 基线改 **PostgreSQL 19**；⑥ P0 baseline 只含 users/documents/progressions/bookmarks/highlights。
 
 ---
 

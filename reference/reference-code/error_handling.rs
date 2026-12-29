@@ -1,5 +1,8 @@
 //! 参考代码：两级错误处理
 //!
+//! > ⚠️ **历史方案（已被取代）**：`55` D-41 / `79` 已定单一 `AppError` + RFC 9457；
+//! > 请使用 `rfc7807_error_mapping.rs`。本文件仅保留为决策史，不要照此实现。
+//!
 //! - **对齐**: 本代码是对 `kigawas/clean-axum` 项目中错误处理模式的 Rust 实现。
 //!   - **源项目路径**: `/home/li/book/reference/projects/workspace/clean-axum/`
 //!   - **核心思想**: 将业务逻辑错误 (`app::Error`) 与 API 表现层错误 (`api::Error`) 分离。
