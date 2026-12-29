@@ -1,1 +1,0 @@
-export { TestIcon } from './TestIcon';

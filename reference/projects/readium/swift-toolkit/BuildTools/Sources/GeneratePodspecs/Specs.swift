@@ -1,1 +1,0 @@
-../../../Support/CocoaPods/Specs.swift

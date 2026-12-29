@@ -1,5 +1,8 @@
 //! 参考代码：分层配置加载
 //!
+//! > ⚠️ **历史方案（已被取代）**：`55` D-52 / `48` 已定「环境变量唯一契约」，
+//! > 禁止 YAML/config crate；请使用 `env_config_failfast.rs`。本文件仅保留作对比。
+//!
 //! - **对齐**: 本代码是对 `openclosed-org/axum-harness` 和 `Dub.co` 项目中配置管理模式的 Rust 实现。
 //!   - **源项目路径**: `/home/li/book/reference/projects/workspace/axum-harness/packages/config/`, `/home/li/book/reference/projects/news-ui/dub/apps/web/env.mjs`
 //!   - **核心思想**:
@@ -44,14 +47,11 @@ impl AppConfig {
         let s = Config::builder()
             // 1. 从默认配置文件开始
             .add_source(File::with_name("config/default"))
-
             // 2. 根据运行环境覆盖
             //    例如 `RUN_MODE=production` 会加载 `config/production.yaml`
             .add_source(File::with_name(&format!("config/{}", run_mode)).required(false))
-
             // 3. 从本地配置文件覆盖（这个文件不应提交到 git）
             .add_source(File::with_name("config/local").required(false))
-
             // 4. 从环境变量覆盖
             //    例如 `APP_SERVER_PORT=9000` 会覆盖 `server.port`
             .add_source(Environment::with_prefix("app").separator("_"))

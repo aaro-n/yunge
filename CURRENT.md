@@ -18,8 +18,8 @@
 - 春节 P2 范围（复杂批注、离线双向同步、第三方搜索等）现在不做。
 
 当前状态（AI 更新，≤5 行）：
-- 2026-12-29：六块讨论已归档（历史）；78/AGENTS/CURRENT/79 已落地；55 D-44~D-53 生效。
-- 文档收敛完成：P0/P1 边界、PG19、单 crate `base+api/features`、二进制 `yunge-server` + CLI `yunge`（短别名 `yg`）、RFC 9457、JWT、Argon2id、环境变量配置（`YUNGE_*`/`YG_*`）、S3 原始 PDF 优先已统一。
+- 2026-12-29：六块讨论已归档（历史）；78/AGENTS/CURRENT/79 已落地；55 D-44~D-55 生效（D-55：春节必须 Windows 基础客户端 + 服务端 API；服务端不要求网页；Web 网页可选/最好有）。
+- 文档收敛完成：P0/P1 边界（Windows 基础客户端 + 服务端 API P0；服务端可无网页；Web 可选/最好有，不进 P0 验收）、PG19、单 crate `base+api/features`、二进制 `yunge-server` + CLI `yunge`（短别名 `yg`）、RFC 9457、JWT、Argon2id、环境变量配置（`YUNGE_*`/`YG_*`）、S3 原始 PDF 优先已统一。
 - 历史文档已重排：15/17/03/06/39/47/49/51/38/08/02/09/37/48/19 的旧正文/旧示例已统一放到文件末尾或标明历史。
 - 密码哈希已切 Argon2id（`argon2 0.6`，移除 bcrypt）；命名定稿（服务端 `yunge-server`、CLI `yunge`/`yg`，根 `Cargo.toml` 已设 `autobins=false`，CLI 代码尚未编写）；`cargo test` 57 项通过；**这些旧代码已按 `55` D-54 全部废弃，仅作历史记录**；PG19 baseline 与重建均未开始。
 - 搜索/内容包/复杂批注/多设备离线同步保持 P1/P2，不进入春节 P0。

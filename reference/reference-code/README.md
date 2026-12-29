@@ -1,8 +1,25 @@
 # Rust 参考代码索引
 
-> **定位**：本目录包含从 `/home/li/book/reference/projects` 下 50+ 参考项目中提取的核心设计模式，均用 **Rust/Axum/sqlx** 重写。每个文件头注释中包含原始 Git 仓库地址 and 文件位置，确保在 `/home/li/book/reference/projects` 删除后仍可精确溯源。
+> **定位**：本目录包含从 `reference/projects/` 下参考项目中提取的核心设计模式，用 **Rust/Axum/SQLx** 重写（前端/规范类为 TypeScript/文档）。每个文件头注释中包含原始 Git 仓库地址和源码位置，便于在本地参考项目删除后仍可精确溯源。路径均以仓库根目录为准。
+> **基座调研**：[`83-基座参考项目复核与调整建议.md`](../../blueprints/95-参考与研究/83-基座参考项目复核与调整建议.md)；早期溯源见 [`53-技术吸收与溯源指南.md`](../../blueprints/95-参考与研究/53-技术吸收与溯源指南.md)。
 >
-> **更新日期**：2026-07-16（2026-12-29 注：新 clone 的 `realworld-axum-sqlx` / `clean-axum` / `task-list.rs` / `stump` **未提取到本目录**，只完成源码复核；见 [`83-基座参考项目复核与调整建议.md`](../../blueprints/95-参考与研究/83-基座参考项目复核与调整建议.md）。后续可按需提取为 `reference-code/*.rs`（例如 DB 约束错误映射、RFC 7807 错误映射））
+> **更新日期**：2026-12-29（新增 13 个基座模式文件：来自 `realworld-axum-sqlx` / `clean-axum` / `task-list.rs` / `stump` 的 8 个 + `realworld-go` / `modular-monolith-reference` / `kasbuunk-monolith` / `zino` 的 4 个 + 基座启动骨架整合 1 个）
+>
+> **AI 查法**：先看下方「按任务选文件」→ 只打开需要的 1-2 个文件并读头部来源注释 → 需要完整源码去 `../projects/README.md` 定位。带 🗄️/⚠️ 的文件（见「已知问题」）不得照抄。
+
+## 按任务选文件（AI 先看这里）
+
+| 我要写什么 | 先打开 |
+| :-- | :-- |
+| 基座整体怎么拼起来 | `base_skeleton.rs`（#35）+ `thin_app_state_bootstrap.rs`（#23） |
+| 配置加载/生产密钥校验 | `env_config_failfast.rs`（#24） |
+| AppState / PgPool / 启动迁移 | `thin_app_state_bootstrap.rs`（#23）、`single_repo_struct.rs`（#33） |
+| 错误处理（RFC 9457 / 5xx 脱敏 / DB 约束） | `rfc7807_error_mapping.rs`（#26）、`db_constraint_error_mapping.rs`（#25） |
+| 路由组合 / 请求中间件 / JWT 提取 | `router_composition_root.rs`（#27）、`request_id_middleware.rs`（#31）、`jwt_auth_extractor.rs`（#28） |
+| S3 存储边界 | `storage_accessor_boundary.rs`（#34） |
+| 启动关闭 / 压缩白名单 | `graceful_shutdown_cleanup.rs`（#29）、`compression_predicate.rs`（#30） |
+| feature 间边界（只走 contracts） | `module_contracts_boundary.rs`（#32） |
+| 旧方案（已取代/不完整） | 先看本文「已知问题 / 未完整提取清单」，不要直接照抄 |
 
 ---
 
@@ -12,10 +29,10 @@
 |---|------|---------|----------|----------|:---:|
 | 1 | `service_transactional_outbox.rs` | `37-事件总线与副作用.md` | [axum-harness](https://github.com/openclosed-org/axum-harness) `packages/outbox/` | 事务性 Outbox 模式 | 🔲 |
 | 2 | `middleware_idempotency.rs` | `17-缓存与安全策略.md` | [axum-harness](https://github.com/openclosed-org/axum-harness) `servers/` | Idempotency-Key 幂等性 | 🔲 |
-| 3 | `error_handling.rs` | `43-错误处理策略.md` | [clean-axum](https://github.com/kigawas/clean-axum) `api/error.rs` + `app/error.rs` | 两级错误处理 (ServiceError + ApiError) | ✅ |
-| 4 | `extractor_valid.rs` | `43-错误处理策略.md` | [clean-axum](https://github.com/kigawas/clean-axum) `api/extractor/valid.rs` | Valid\<T\> 自定义验证 Extractor | 🔲 |
-| 5 | `config_loader.rs` | `48-配置管理实现.md` | [axum-harness](https://github.com/openclosed-org/axum-harness) `packages/config/` + [Dub.co](https://github.com/dubinc/dub) `env.mjs` | figment/config 分层加载 + Zod 风格启动校验 | ✅ |
-| 6 | `middleware_scope_check.rs` | `15-认证与安全.md` | [Tauri](https://github.com/tauri-apps/tauri) ACL + `allowlist` | API Key 细粒度 Scope 权限检查 | 🔲 |
+| 3 | `error_handling.rs` | `43-错误处理策略.md` | [clean-axum](https://github.com/kigawas/clean-axum) `api/error.rs` + `app/error.rs` | 两级错误处理 (ServiceError + ApiError) — **历史方案，已被 `rfc7807_error_mapping.rs` 取代**（`55` D-41 / `79` 单一 `AppError`） | 🗄️ |
+| 4 | `extractor_valid.rs` | `43-错误处理策略.md` | [clean-axum](https://github.com/kigawas/clean-axum) `api/extractor/valid.rs` | Valid\<T\> 自定义验证 Extractor（旧 Axum 0.7 `FromRequest` 写法，需改 0.8） | ⚠️ |
+| 5 | `config_loader.rs` | `48-配置管理实现.md` | [axum-harness](https://github.com/openclosed-org/axum-harness) `packages/config/` + [Dub.co](https://github.com/dubinc/dub) `env.mjs` | figment/config 分层加载 — **历史方案，与 `55` D-52/`48` 环境变量唯一契约冲突，以 `env_config_failfast.rs` 为准** | 🗄️ |
+| 6 | `middleware_scope_check.rs` | `15-认证与安全.md` | [Tauri](https://github.com/tauri-apps/tauri) ACL + `allowlist` | API Key 细粒度 Scope 权限检查（旧 Axum 0.7 `async_trait` 写法；P1/P2，不在 P0） | ⚠️ |
 | 7 | `domain_models_komga.rs` | `20-数据模型实现.md` | [Komga](https://github.com/gotson/komga) `domain/model/` | Locked\<T\> / TSID / R2Locator / 双重哈希 | 🔲 |
 | 8 | `opds_models.rs` | `12-OPDS扩展协议.md` | [OPDS 2.0 Spec](https://github.com/opds-community/specs) `opds-2.0.md` | Link Relations enum / Grouped Feeds / Price | 🔲 |
 | 9 | `kavita_user_permissions.rs` | `15-认证与安全.md` | [Kavita](https://github.com/Kareadita/Kavita) `AppUser.cs` | AgeRestriction / 库级权限 / UserSettings | 🔲 |
@@ -39,11 +56,62 @@
 
 | # | 文件 | 对应蓝图 | 内容 | 状态 |
 |---|------|---------|------|:---:|
-| 20 | `../comparisons/error-handling-comparison.md` | `43-错误处理策略.md` | 单一 AppError vs 两级 ServiceError/ApiError 决策 | ✅ |
+| 20 | `../comparisons/error-handling-comparison.md` | `43-错误处理策略.md` | 单一 AppError vs 两级 ServiceError/ApiError 决策（**历史决策记录；现行 `55` D-41 已定单一 `AppError` + RFC 9457**） | 🗄️ |
 | 21 | `../comparisons/idempotency-comparison.md` | `17-缓存与安全策略.md` | axum-harness 幂等性 vs 本项目实现对比 | 🔲 |
 | 22 | `../comparisons/scope-check-comparison.md` | `15-认证与安全.md` | Tauri ACL vs API Key Scope 检查对比 | 🔲 |
 
-> 状态: ✅ = 已吸收到代码 | 🔲 = 已准备，待 Phase 2/3 实现
+## 基座模式（2026-12-29 新增，来自新参考项目）
+
+| # | 文件 | 对应蓝图 | 来源项目 | 核心模式 | 状态 |
+|---|------|---------|----------|----------|:---:|
+| 23 | `thin_app_state_bootstrap.rs` | `79` §2.1/§2.1a | `realworld-axum-sqlx` (`src/main.rs`, `http/mod.rs`) + `clean-axum` (`app/src/state.rs`, `api/src/init.rs`) | 显式薄 `AppState` + 启动 `PgPool`/`sqlx::migrate!` + 组合根 | 🔲 |
+| 24 | `env_config_failfast.rs` | `79` §2.1 / `48` | `clean-axum` (`app/src/config.rs`) + `realworld-axum-sqlx` (`src/config.rs`) + `task-list.rs` (`infrastructure/src/config.rs`) | 环境变量解析返回 `Result`、无 `expect`、`Secret` 包装、`YUNGE_*`/`YG_*` 冲突报错 | 🔲 |
+| 25 | `db_constraint_error_mapping.rs` | `79` §2.1 / `43` | `realworld-axum-sqlx` (`src/http/error.rs`, `users.rs`) | `ResultExt::on_constraint` 把 SQLx 唯一约束冲突转为 4xx 业务错误 | 🔲 |
+| 26 | `rfc7807_error_mapping.rs` | `79` §2.1 / `43` | `task-list.rs` (`api/src/error.rs`) | RFC 9457 Problem Details、`application/problem+json`、5xx 脱敏 | 🔲 |
+| 27 | `router_composition_root.rs` | `79` §2.1a / `55` D-53 | `task-list.rs` (`api/src/lib.rs`, `routes/mod.rs`) + `realworld-axum-sqlx` (`src/http/mod.rs`) | `build_router` 组合根、feature `router()` 合并、`/api` 404 与 SPA 回退 | 🔲 |
+| 28 | `jwt_auth_extractor.rs` | `79` §2.1/§2.1a / `15` | `realworld-axum-sqlx` (`src/http/extractor.rs`) | Axum `FromRequestParts` 提取并验签，handler 只消费 `UserContext` | 🔲 |
+| 29 | `graceful_shutdown_cleanup.rs` | `79` §2.1a | `stump` (`apps/server/src/utils/signal.rs`, `http_server.rs`) | Ctrl-C/SIGTERM、`with_graceful_shutdown`、后台任务/资源清理顺序 | 🔲 |
+| 30 | `compression_predicate.rs` | `79` §2.1a / `16` | `stump` (`apps/server/src/http_server.rs`) | 压缩层白名单：排除 PDF/EPUB/ZIP/二进制流 | 🔲 |
+| 31 | `request_id_middleware.rs` | `79` §2.1/§2.1a / `43` | `realworld-go` (`middleware/request_id.go`, `logging.go`) | UUIDv4 Request-ID、请求扩展/响应头、tracing span、错误体扩展字段 | 🔲 |
+| 32 | `module_contracts_boundary.rs` | `79` §4 / `55` D-45 | `modular-monolith` (`modules/src/orders/mod.rs`, `contracts/`, `catalog_public_api.rs`) | feature 只暴露 `contracts` 公开接口，禁止跨 feature 直接查表（单 crate 静态分发改写） | 🔲 |
+| 33 | `single_repo_struct.rs` | `79` §2.1 / `55` D-45 | `kasbuunk-monolith` (`src/main.rs`, `src/repository.rs`) | 单 crate 组合根 + 单 `Repo { PgPool }` 具体结构体，不按表拆 trait | 🔲 |
+| 34 | `storage_accessor_boundary.rs` | `79` §2.1 / `16` / `55` D-38 | `zino` (`crates/zino-storage/src/accessor/mod.rs`, `lib.rs`) | 对象存储薄边界（参考 zino-storage，但只保留 S3、移除全局单例/opendal 多云） | 🔲 |
+| 35 | `base_skeleton.rs` | `79` §2.1/§2.1a / `55` D-45/D-52/D-53 | 上述 8 个基座项目整合（realworld-axum-sqlx / clean-axum / task-list.rs / stump / realworld-go） | 基座启动骨架整合：Config fail-fast → tracing → PgPool + migrate → Storage → AppState → Router + request_id + UserContext extractor →优雅关闭 | 🔲 |
+
+> 状态：✅ = 曾被旧实现吸收（旧 `src/`/`web/` 已按 `55` D-54 废弃，重建按 `79` 重新落地） | 🔲 = 已提取参考，待重建/后续实现 | 🗄️ = 历史方案（已被新决策取代，不要照此实现） | ⚠️ = 存在已知问题/旧语法，见下方「已知问题」
+
+---
+
+## 已知问题 / 未完整提取清单（2026-12-29 审计）
+
+### 旧提取文件中的历史/不完整项
+
+| 文件 | 问题 | 处理 |
+| :-- | :-- | :-- |
+| `error_handling.rs`、`../comparisons/error-handling-comparison.md` | 两级错误（`ServiceError` + `ApiError`）与现行 `55` D-41 / `79` 单一 `AppError` + RFC 9457 冲突；文件内还引用旧 `book-server-service`/`book-server-api` crate | 以 `rfc7807_error_mapping.rs` 为准；旧文件保留作决策史（🗄️） |
+| `config_loader.rs` | `config` crate + YAML/文件分层加载，与 `48`/`55` D-52 的「环境变量唯一契约」冲突 | 以 `env_config_failfast.rs` 为准；不引入 `config` crate/YAML（🗄️） |
+| `middleware_idempotency.rs` | 仅示意流程：命中缓存直接返回 409，未真正缓存响应；用内存 `Mutex` 非持久化 | **不完整**，不得直接作为生产实现；P0 不需要幂等中间件（P1/P2 再按真实需求设计） |
+| `extractor_valid.rs`、`middleware_scope_check.rs` | 使用旧 Axum 0.7 `async_trait`/`FromRequest` 写法；scope 检查属 API Key 管理（P1/P2） | 若要复用，先按 Axum 0.8 `FromRequestParts` 改写；P0 不实现 API Key scope |
+| `service_transactional_outbox.rs` | Outbox 模式属 P1/P2（`55` D-33/D-49），P0 不实现 | 仅作 P1/P2 参考；P0 不建 outbox 表/任务 |
+| `koreader_sync_protocol.rs` | 进度响应含 `placeholder`，非完整 KOReader 兼容实现 | 仅作 P1/P2 协议参考，不得直接宣称兼容 |
+| `frontend_wasm_worker.ts` | 源项目为 N/A（来自设计文档），不是从参考项目提取 | 仅作前端 P1 参考；P0 不做前端 WASM 分词 |
+
+### 已调查但未做代码提取的项目（有意或范围外）
+
+| 项目/目录 | 未提取原因 |
+| :-- | :-- |
+| `zino`（完整框架） | 整体不采用（`83`）；仅提取了 `storage_accessor_boundary.rs`（存储边界思想） |
+| `clean-axum` 的 prefork / SeaORM / Clean Architecture | 已明确不采用（`83`）；只提取 `thin_app_state_bootstrap.rs`、`env_config_failfast.rs` |
+| `task-list.rs` 的 Ports/Repository trait 全覆盖、4-crate Workspace | 反例，不提取（`83`）；已提取 RFC 9457 与组合根 |
+| `stump` 的 apalis 任务队列、GraphQL、SeaORM、多协议 | 超出 P0 范围/不采用；只提取优雅关闭与压缩白名单 |
+| `modular-monolith-reference` 的 outbox/inbox、RabbitMQ、architecture-tests | P0 不引入；仅提取 `module_contracts_boundary.rs`（P1 可再评估轻量架构测试） |
+| `automerge` / `automerge-rs`、PouchDB 离线类 | CRDT/多设备离线同步为 P1/P2（`55` D-09/D-49） |
+| `polar-bookshelf`、`xournalpp`、`NoteSelf`、`annotator-pouchdb` | 复杂批注/手写/离线属 P1/P2；P0 只有书签与最小高亮 |
+| `readium-js-viewer`、`thorium-reader`、`kotlin-toolkit`、`swift-toolkit` | 客户端阅读器与标注属后续；P0 Windows 用 Flutter + pdfrx + PDFium |
+| UI 参考项目（`ui`、`react-ui`、`react-complex-tree`、`css`、`api`、`client`、`md`、`news-ui`） | Web 为 P1（`55` D-44）；仅 `frontend_api_hooks.ts` 作为类型安全 API 客户端参考 |
+| `Kavita`、`Komga`、`calibre-web`、`filebrowser` | 本地为早期不完整快照，仅按旧蓝图模式提取（如 `domain_models_komga.rs`、`tus_upload_embed_search.rs`），未做新基座源码复核 |
+
+> 结论：**P0 基座所需模式已覆盖**（#23-34）；上述历史/不完整文件不影响 P0，但 AI 不得把它们当作现行完整实现照抄。
 
 ---
 
@@ -54,8 +122,10 @@
 每个 file 是可独立编译但**不完整**的参考代码。编码时：
 
 ```bash
-# 复制需要的模式文件
-cp reference-code/domain_models_komga.rs crates/book-server-domain/src/models/komga.rs
+# 复制需要的模式文件（目标路径按 55 D-45/79 §4 的单 crate 结构）
+cp reference-code/db_constraint_error_mapping.rs src/features/documents/error.rs
+cp reference-code/rfc7807_error_mapping.rs src/base/error.rs
+cp reference-code/thin_app_state_bootstrap.rs src/main.rs
 ```
 
 然后根据项目具体情况修改：添加 `use`、调整类型、集成到现有模块。
@@ -77,14 +147,15 @@ cp reference-code/domain_models_komga.rs crates/book-server-domain/src/models/ko
 | 当需要了解... | 查阅... |
 |--------------|--------|
 | **设计背景和决策理由** | `../../blueprints/95-参考与研究/53-技术吸收与溯源指南.md`（附录二：检查表） |
-| **具体落地到哪个 Cargo crate** | `../../blueprints/10-架构/51-模块化切割方案.md` |
+| **目录/基座落地位置** | `../../blueprints/10-架构/79-基座与门禁规范.md`（单 crate `src/base` + `src/api` + `src/features`） |
+| **基座参考项目复核** | `../../blueprints/95-参考与研究/83-基座参考项目复核与调整建议.md` |
 | **Rust 数据结构定义** | `../../blueprints/20-数据库与存储/20-数据模型实现.md` |
 | **可复制的示例代码** | **本目录** `*.rs` 文件 |
 | **为何选择某个方案而非另一个** | 本目录 `*.rs` 文件头部注释 + `../comparisons/` |
 
 ---
 
-> **📋 完整性确认**：本目录覆盖了 `/home/li/book/reference/projects` 下所有核心项目的所有可代码化设计模式。
+> **📋 完整性确认**：本目录覆盖了核心参考项目的可代码化设计模式；2026-12-29 起已补齐 `realworld-axum-sqlx` / `clean-axum` / `task-list.rs` / `stump` 的 8 个基座模式、`realworld-go` / `modular-monolith-reference` / `kasbuunk-monolith` / `zino` 的 4 个模式，以及整合基座启动骨架 `base_skeleton.rs`（§基座模式 #23-35）。其余项目仍按旧提取结果保留；新需求出现时再补。
 > 每个文件包含：
 > - ✅ 原始 Git 仓库地址
 > - ✅ 具体的源码文件路径

@@ -24,6 +24,10 @@ reference/joplin/
 reference/seacher/
 reference/tantivy-lizi/
 
+# 参考项目源码快照（本地按需 clone，不纳入 Git；只跟踪索引说明）
+reference/projects/*
+!reference/projects/README.md
+
 # Python 缓存
 __pycache__/
 *.pyc

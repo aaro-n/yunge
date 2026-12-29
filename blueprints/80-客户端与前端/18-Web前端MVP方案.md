@@ -1,7 +1,7 @@
-# Web 前端 MVP 方案 — React + Vite + TypeScript + Tailwind（P1；不作为春节 P0 验收）
+# Web 前端 MVP 方案 — React + Vite + TypeScript + Tailwind（可选/最好有；不作为春节 P0 验收）
 
-> **更新日期**：2026-12-29（`55` D-44：Web 降为 P1）
-> 🔴 **P0 / P1 边界**：春节 P0 = Windows 客户端 + 服务端；**不开发新 Web 前端、不将 Web 列入验收**，保留现有 `web/` 代码与 `/api/v1` + OpenAPI，Web 未来可直接接入。本文为 P1 Web 方案。
+> **更新日期**：2026-12-29（`55` D-44/D-55：服务端不要求网页；Web 为可选/最好有）
+> 🔴 **P0 / P1 边界**：春节 P0 = Windows 基础客户端 + 服务端 API（服务端不要求网页界面）；**不将网页列入验收**；有余力再补齐基础网页或保留现有 `web/`，直接接同一 `/api/v1` + OpenAPI。本文为可选 Web 方案。
 >
 > **设计原则**：AI 友好、单人体量、最小依赖、渐进增强。
 
