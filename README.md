@@ -12,10 +12,12 @@
 
 | 文件 | 作用 |
 | :-- | :-- |
-| [`AGENTS.md`](AGENTS.md) | AI 硬红线（三句话、受保护路径、审查规则），每轮对话自动加载 |
+| [`AGENTS.md`](AGENTS.md) | AI 硬红线（三句话、受保护路径、审查规则）；项目规则入口 |
 | [`CURRENT.md`](CURRENT.md) | 当前任务单，只做里面写的任务 |
 | [`blueprints/00-总览/78-2027春节开发计划与现行口径.md`](blueprints/00-总览/78-2027春节开发计划与现行口径.md) | 当前执行权威：春节 **Windows 基础客户端 + 服务端 API P0**（服务端不要求网页）；Web 网页可选（最好有，不进 P0 验收） |
 | [`blueprints/10-架构/55-全局架构收敛决议.md`](blueprints/10-架构/55-全局架构收敛决议.md) | 架构唯一事实源（SSOT） |
+
+> **规则加载说明**：`AGENTS.md` 是云阁项目规则入口，不是所有 AI 工具自动遵守规则的技术保证。支持项目指令文件的客户端可以自动加载；不确定客户端是否支持或无法确认是否加载时，执行前必须显式读取；即使已读取也不能保证模型一定遵守。重要约束应尽可能通过 CI、脚本、权限等可验证机制落实。（Zed 全局规则是跨项目通用规则，项目 `AGENTS.md` 是云阁项目特定规则。）
 
 **全项目默认三句话**：这是新项目，不要考虑旧数据；不要考虑兼容处理；失败了要抛异常而不是兜底。
 
@@ -90,8 +92,9 @@ cargo run
 | 层 | 技术 |
 |----|------|
 | 后端 | Rust 1.94+（最低版本；`Cargo.toml` `rust-version = "1.94"`；SQLx 0.9.0 要求 `rust-version = 1.94.0`；不等同于 PostgreSQL 19 兼容性已完成探针验证）/ SQLx 0.9 / PostgreSQL 19（主库；SQL 兼容 PG16+ 子集，见 `blueprints/10-架构/55-全局架构收敛决议.md`） |
-| Axum（目标 vs 现状） | 目标：新代码直接按 Axum 0.8（`{id}` 语法；`55` D-65 澄清 D-42/D-54，`CURRENT.md` 已拍板）；实际依赖：当前 `Cargo.toml` 仍为 Axum 0.7（旧代码过渡态，不对旧代码做 0.7→0.8 升级）；实际实现：新基线尚未实现 |
-| 当前实现状态 | 旧 `src/`、`web/` 已按 `55` D-54 废弃，仍为 SQLite + Axum 0.7 过渡态；新基线（`79` 单 crate 目录、PG19 baseline）尚未实现 |
+| Axum（目标基线） | 已批准目标：重建后的新代码直接使用 Axum 0.8（路由语法示例 `/{id}` / `/{*rest}`；`55` D-42/D-65 拍板）。该目标尚未落地：0.8 路由语法尚未在当前代码中实现或验证 |
+| Axum（当前实际依赖） | 当前 `Cargo.toml` 仍为 `axum = "0.7"`（已废弃旧代码的历史过渡依赖；不对旧代码做 0.7→0.8 升级）；新基线尚未实现 |
+| 当前实现状态 | 旧 `src/`、`web/` 已按 `55` D-54 废弃，仍为 SQLite + Axum 0.7 过渡态；新基线（`79` 单 crate 目录、Axum 0.8、PG19 baseline）尚未实现 |
 | 客户端 | Windows P0：Flutter + pdfrx + PDFium（`55` D-43；尚未实现）；Web 可选/最好有：React 19 / TypeScript 5.7 / Vite 8 / Tailwind CSS 4（旧 `web/` 已废弃，不列入 P0 验收） |
 | 认证 | JWT HS256（claims `uid`/`sub`/`tv`，`55` D-57）+ Argon2id（`55` D-51；默认 `m=19456 KiB, t=2, p=1`） |
 | 质量 | color-eyre / tracing-error / clippy (deny unwrap) |
@@ -170,7 +173,7 @@ cd web && npm run dev
 ├── web/                # React 前端
 ├── blueprints/         # 设计蓝图；架构决议以 55-全局架构收敛决议.md 为准
 ├── reference/          # 参考代码
-├── AGENTS.md           # ★ AI 硬规则（每轮对话必读）
+├── AGENTS.md           # ★ AI 硬规则（项目规则入口；必读）
 ├── CURRENT.md          # ★ 当前任务单
 ├── .cargo/config.toml  # ★ 镜像加速
 ├── .env.example        # 配置模板

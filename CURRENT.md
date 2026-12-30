@@ -38,7 +38,7 @@
 - **任务 2（P0 前置：PG19 baseline + 新服务端基座）**：NOT_STARTED（根 `migrations/` 尚未创建；无 `src/base/`、`src/api/`、`src/features/`、`src/bin/`；当前 `Cargo.toml` 仍为旧代码 Axum 0.7 / `sqlx` `sqlite` 过渡态）。
 - **任务 3（免费准备期，至 1/15）**：IN_PROGRESS（准备期已开始；四项技术探针 NOT_STARTED，无 `spike/` 结论；资料包与环境准备未记录完成）。
 - **任务 4（已拍板待排期）**：相关决策 DECIDED/DOCUMENTED，代码 NOT_STARTED；缓存架构仅 RESEARCHED（`95/85`、`95/86`、`10/87`、`10/88`、`reference/projects/README.md` §十一/§十二），未写入 `55`、不实施、不改计划。
-- **Git**：分支 `docs/greenfield-base-baseline`，基准 commit `c9578b82`；工作区有未提交文档修改（未提交、未推送）。
+- **Git**：本文件不缓存本地分支、HEAD 或工作区状态（这些信息会过期）。每次任务开始必须重新执行 `git status --short --branch`、`git branch --show-current`、`git rev-parse HEAD`、`git diff --stat HEAD --`、`git diff --name-status HEAD --` 核对当前状态（见 `77` §4 第 0 步）；如确需记录状态快照，必须注明观察时间与对应 commit SHA。
 
 ## 已批准但尚未实施的关键决策（DECIDED，未 IMPLEMENTED）
 
@@ -60,3 +60,4 @@
 ## 以后再说（AI 可追加，现在不做）
 
 - ICU4X icu_normalizer 引入 PoC；单书联想 doc_suggest。
+- 后续文档修正（待单独授权，不混入当前任务）：`blueprints/95-参考与研究/90-决策演进索引.md` 的“Rust 静态链接”旧说法与归档 B 修正不一致；`blueprints/30-搜索/60-搜索语义与后端契约.md` 的 MSRV 仍写 1.80（当前 1.94）；`blueprints/95-参考与研究/53-技术吸收与溯源指南.md` 的 46/76 项目统计口径不一致。
