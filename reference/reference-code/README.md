@@ -6,6 +6,7 @@
 > **更新日期**：2026-12-30（新增 13 个基座模式文件：来自 `realworld-axum-sqlx` / `clean-axum` / `task-list.rs` / `stump` 的 8 个 + `realworld-go` / `modular-monolith-reference` / `kasbuunk-monolith` / `zino` 的 4 个 + 基座启动骨架整合 1 个；2026-12-29 评审回应新增 PDF 高亮多矩形坐标契约、JWT 撤销/Argon2 并发闸门 #36-37，见 `blueprints/95-参考与研究/84-2026-12-29-评审回应-上游处理方式调研与参考同步.md`；2026-12-30 缓存研究新增 3 个最小参考模式 #38-40（Moka `get_with`/Singleflight、PG LISTEN/NOTIFY 状态机、Redis tracking 边界）；同日扩展数据复用研究新增 #41-42（HTTP 条件请求/缓存策略边界、服务端响应缓存命中流程）；均 REFERENCE_ONLY、未编译、未接入、不引入依赖；机制与证据见 `blueprints/95-参考与研究/86` 与 `blueprints/10-架构/87` §19）
 >
 > **AI 查法**：先看下方「按任务选文件」→ 只打开需要的 1-2 个文件并读头部来源注释 → 需要完整源码去 `../projects/README.md` 定位。带 🗄️/⚠️ 的文件（见「已知问题」）不得照抄。
+> **使用前必读**：参考代码是研究材料，不是云阁的正式实现；可能未编译、与当前 Axum/Rust/SQLx 版本或 `55`/`79` 契约不完全一致。使用前检查：原始来源、版本、许可证、当前版本兼容性、与 `55`/`79` 契约一致性、已知问题。REFERENCE_ONLY/历史文件不得当作已采用方案，也不得自动升级为 ADOPTED。
 
 ## 按任务选文件（AI 先看这里）
 
@@ -149,18 +150,18 @@
 
 ## 使用方式
 
-### 编码时直接复制
+### 编码时参考模式（不是未经审查直接复制）
 
-每个 file 是可独立编译但**不完整**的参考代码。编码时：
+每个文件是可独立编译但**不完整**的参考代码，只作为模式/结构参考。先按上方「使用前必读」核对来源、版本、许可证与契约，再按目标路径改写：
 
 ```bash
-# 复制需要的模式文件（目标路径按 55 D-45/79 §4 的单 crate 结构）
+# 仅作示意：核对后再复制/改写（目标路径按 55 D-45/79 §4 的单 crate 结构）
 cp reference-code/db_constraint_error_mapping.rs src/features/documents/error.rs
 cp reference-code/rfc7807_error_mapping.rs src/base/error.rs
 cp reference-code/thin_app_state_bootstrap.rs src/main.rs
 ```
 
-然后根据项目具体情况修改：添加 `use`、调整类型、集成到现有模块。
+不要整文件盲抄：按项目具体情况改写 `use`、类型、错误处理、Axum 0.8 语法与模块集成，并以测试验证。
 
 ### 通过 Git 地址溯源原始实现
 
