@@ -15,6 +15,7 @@
 > **Windows pdfrx 探针要求（2026-12-29；2026-12-30 补充坐标双向一致）**：评估 `pdfrx 3.9.1`（Flutter 3.50+/Dart 3.14+，Windows 需 Developer Mode + C 工具链，PDFium 自动集成），先验证中文文本选择、多行/跳页选择、旋转/裁剪、缩放坐标一致、异常文字顺序、高亮保存重开位置；并验证同一 PDF 在 PDFium 与 PDF.js 的坐标转换一致（`55` D-13 坐标契约：PDF 用户空间归一化 `rects[]`，详见 `04` §4A）。
 >
 > **架构决策权威**：`55` D-30 与 `60`。本文第五章及附录中的 Dart bigram/FTS5 方案仅为离线搜索历史候选，不构成当前实现或在线 token 契约。
+> **客户端/PDF/批注选型演进**：Flutter 与 Compose Multiplatform / Tauri / GPUI 的对比、pdfrx+PDFium 与 flutter_pdfview / Hayro / Syncfusion / pdfx 的取舍、批注参考项目与排除项，见 `95-参考与研究/90-决策演进索引.md` §3（非 ADR）。
 >
 > **参考基准**：[tauri-apps/tauri](https://github.com/tauri-apps/tauri) — Tauri 是桌面端高质量备选方案。其 `ARCHITECTURE.md` 分层 IPC 设计（InvokeHandler → tauri-runtime → WRY → TAO）、`ipc/authority.rs` ACL 权限系统、`tauri-bundler` 跨平台打包、`tauri-plugin` 插件接口均为 Rust+WebView 混合架构的权威参考。见 `53-技术吸收与溯源指南.md` #46。
 
