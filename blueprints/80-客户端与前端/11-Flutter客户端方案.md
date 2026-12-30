@@ -1,16 +1,18 @@
 # Flutter + Rust 客户端方案 — 跨平台离线 PDF 阅读器
 
+> 🔴 **2026-12-30 拍板（跟随成熟方案，`55`）**：客户端本地数据库统一为 **SQLite + Drift**（`drift_flutter` + `drift`）：由 Drift 负责类型化 schema、迁移与查询，SQLite 仍是底层数据库；本地库是**可重建缓存**（服务端 PG 权威），P0 `schemaVersion=1`，不做离线写入队列/离线双向同步（P1/P2）。详见本文 §三“本地数据库与缓存契约”。
+>
 > 🔴 **2026-12-29 拍板（`55` D-43）**：Windows 客户端路线定为 **Flutter + pdfrx + PDFium 自研**，从 Phase 3 升级为**春节 P0**（先做 Windows pdfrx 探针，通过后再正式开发）。本文第五章及附录中的 Dart bigram/FTS5 离线搜索方案仍为历史候选，不构成当前实现。
 >
 > 🔴 **春节 MVP 客户端范围（`78` §2）**：登录、查看书库、打开/渲染/翻页 PDF、阅读进度保存恢复、基础书签 CRUD、基础文本高亮、核心数据同步。复杂批注、离线全文搜索、手写不在春节 P0。**五端推进顺序**：Windows → Android（平板+手机）→ macOS/Linux → iOS；Web 独立并行。批注参考项目与类型清单见 `70-标注与同步/25` 尾部追加节。
 >
-> **更新日期**：2026-11-18
+> **更新日期**：2026-12-30
 >
 > **状态**：方案文档；Flutter 客户端尚未实现。
 >
-> **当前搜索边界**：在线客户端提交原始查询给 Rust API；服务端按实例级三模式处理（`55` D-37：`native` 默认 / `pgroonga_full` 可选 / `external` 推迟）。PG 始终是 metadata、版本与 ACL 权威；客户端显示服务端返回的语义模式。**搜索/内容包属 P1/P2，春节 P0 不实现**；MVP 不承诺离线正文搜索。
+> **当前搜索边界**：在线客户端提交原始查询给 Rust API；服务端按实例级三模式处理（`55` D-37/D-62：`native` 默认 / `pgroonga_full` 可选 / `external` 第三方首选 SeekStorm，需 PoC 准入；Tantivy/Groonga 历史/备选）。PG 始终是 metadata、版本与 ACL 权威；客户端显示服务端返回的语义模式。**搜索/内容包属 P1/P2，春节 P0 不实现**；MVP 不承诺离线正文搜索。
 >
-> **Windows pdfrx 探针要求（2026-12-29）**：评估 `pdfrx 3.9.1`（Flutter 3.50+/Dart 3.14+，Windows 需 Developer Mode + C 工具链，PDFium 自动集成），先验证中文文本选择、多行/跳页选择、旋转/裁剪、缩放坐标一致、异常文字顺序、高亮保存重开位置；探针通过后才冻结高亮坐标契约。
+> **Windows pdfrx 探针要求（2026-12-29；2026-12-30 补充坐标双向一致）**：评估 `pdfrx 3.9.1`（Flutter 3.50+/Dart 3.14+，Windows 需 Developer Mode + C 工具链，PDFium 自动集成），先验证中文文本选择、多行/跳页选择、旋转/裁剪、缩放坐标一致、异常文字顺序、高亮保存重开位置；并验证同一 PDF 在 PDFium 与 PDF.js 的坐标转换一致（`55` D-13 坐标契约：PDF 用户空间归一化 `rects[]`，详见 `04` §4A）。
 >
 > **架构决策权威**：`55` D-30 与 `60`。本文第五章及附录中的 Dart bigram/FTS5 方案仅为离线搜索历史候选，不构成当前实现或在线 token 契约。
 >
@@ -64,7 +66,7 @@ Rust FFI（可选）：本地 PDF/文件处理等；**不用于搜索分词**。
 
 ### 2.1 本地批量写入
 
-同步的内容量可能较大，应后台写入 SQLite 并使用事务。该建议适用于原文表，不代表必须创建 FTS5 索引。
+同步的内容量可能较大，应后台写入 SQLite 并使用事务。该建议适用于原文表，不代表必须创建 FTS5 索引。P0 统一通过 Drift 的类型化 DAO/事务访问本地库，不在各 feature 手写 SQL 映射；下方示例仅为概念示意。
 
 ```dart
 Future<void> savePages(Database db, String documentId, List<PageContent> pages) async {
@@ -91,7 +93,7 @@ Future<void> savePages(Database db, String documentId, List<PageContent> pages) 
 | UI | Flutter stable + Material 3 | 跨平台界面 |
 | 状态管理 | Riverpod | UI、账户和同步状态 |
 | PDF 阅读 | **pdfrx + PDFium**（`55` D-43 已拍板） | Windows 探针先行；Syncfusion 仅商业备选（见 `03`） |
-| 本地数据库 | `package:sqlite3` 3.x（+ `drift` 可选） | 原文、标注、书签、进度及同步游标；未来离线全文搜索需另行选型 |
+| 本地数据库 | **SQLite + Drift**（`drift_flutter` + `drift`，2026-12-30 拍板） | 原文、标注、书签、进度及同步游标；本地可重建缓存；未来离线全文搜索需另行选型 |
 | HTTP | `dio` | 鉴权、超时、重试、上传下载 |
 | 路由 | `go_router` | 声明式路由 |
 | Rust 桥接 | `flutter_rust_bridge` v2（按需） | 不为在线 tokenizer 引入 FFI |
@@ -139,7 +141,7 @@ rust/                              # 仅在确需本地 Rust 能力时添加 FFI
 | **框架** | Flutter stable | 版本以实际实现时的 stable 版本和平台矩阵为准 |
 | **状态管理** | Riverpod | 管理认证、文档、阅读器和同步状态 |
 | **PDF 渲染** | **pdfrx + PDFium**（`55` D-43 已拍板） | 六平台同一引擎；Windows 探针先行，备选见 `03` |
-| **本地数据库** | `package:sqlite3` 3.x + `drift` | 原文、标注、书签、进度及同步游标；离线正文索引未纳入当前 MVP 决策 |
+| **本地数据库** | **SQLite + Drift**（`drift` + `drift_flutter`） | 本地可重建缓存（服务端权威），`schemaVersion=1`；离线正文索引未纳入当前 MVP 决策 |
 | **HTTP 客户端** | `dio` | 拦截器、超时、重试、上传下载 |
 | **路由** | `go_router` | 声明式路由和深度链接 |
 | **Rust 桥接** | `flutter_rust_bridge` v2（按需） | 仅用于确定需要的本地 Rust 能力 |
@@ -184,7 +186,7 @@ thiserror = "2"
 
 #### `pubspec.yaml` 依赖清单示例
 
-以下为原方案的版本基线草图，版本号较旧，仅用于追踪原有技术栈意图；实际实现应升级到经过目标平台验证的版本并提交 lockfile。
+以下为原方案的版本基线草图，版本号较旧，仅用于追踪原有技术栈意图；实际实现应升级到经过目标平台验证的版本并提交 lockfile。本地数据库按 2026-12-30 拍板固定为 `drift_flutter` + `drift`（移除旧的 `sqlite3` / `sqlite3_flutter_libs` 直接依赖）。
 
 ```yaml
 dependencies:
@@ -194,9 +196,8 @@ dependencies:
   flutter_riverpod: ^2.5
   riverpod_annotation: ^2.3
   pdfrx: ^3.9.1      # `55` D-43 拍板：Flutter + PDFium；Windows 需 Developer Mode + C 工具链；先跑探针
-  sqlite3: ^3.9        # hooks 自带含 FTS5 的 SQLite；勿用 sqflite/sqlite3_flutter_libs
-  drift: ^2.18
-  sqlite3_flutter_libs: ^0.5
+  drift: ^2.34        # 2026-12-30 拍板：类型化本地库/迁移/查询
+  drift_flutter: ^0.3.1  # 提供 SQLite 原生库与打开辅助；勿用 sqflite/sqlite3_flutter_libs 双栈
   dio: ^5.4
   go_router: ^14.0
   flutter_rust_bridge: ^2.0
@@ -209,11 +210,29 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_rust_bridge_codegen: ^2.0
-  drift_dev: ^2.18
+  drift_dev: ^2.34
   build_runner: ^2.4
 ```
 
 版本基线不等同于当前推荐版本；尤其 PDF SDK 的许可、平台覆盖和标注能力应在选型时重新确认。
+
+### 本地数据库与缓存契约（P0 现行，2026-12-30 拍板）
+
+- **权威关系**：服务端 PostgreSQL 是唯一权威；客户端 SQLite + Drift 只是**可重建缓存**，所有数据均可从服务端重新拉取恢复。
+- **Schema 管理**：由 Drift 管理类型化 schema 与迁移，P0 `schemaVersion=1`；清空本地库后可重新从服务端恢复，不得依赖本地数据作为唯一来源。
+- **读写语义（P0）**：
+
+| 操作 | P0 行为 |
+|---|---|
+| 书库读取 | 优先服务端，允许先展示已缓存数据 |
+| 阅读 PDF | 优先本地文件缓存 |
+| 阅读进度更新 | 服务端成功后确认 |
+| 书签/高亮新增 | 服务端成功后确认 |
+| 网络断开 | 明确提示未同步，不假装成功 |
+| 客户端重启 | 从本地缓存恢复展示，再与服务端对账 |
+| 清空本地数据库 | 能重新从服务端恢复权威数据 |
+
+- **明确边界**：本地缓存 ≠ 离线写入队列；P0 不做离线写入队列/完整离线双向同步/CRDT（P1/P2）。不同 feature 不各自维护一套本地数据库访问体系。
 
 ### 建议项目结构（功能模块）
 

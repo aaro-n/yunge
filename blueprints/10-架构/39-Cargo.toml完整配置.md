@@ -421,10 +421,10 @@ flutter_rust_bridge_codegen = "2"
 | 数据库 | `sqlx` | 04, 06, 23 |
 | PDF 文字提取 | `pdf-extract` | 21, 22 |
 | EPUB 解析 | `epub` + `scraper` | 34 |
-| 在线搜索分词/分析 | PG 原生 FTS / PGroonga（可选）/ external 推迟 | `55` D-32/D-37、`60` v7、`71` |
+| 在线搜索分词/分析 | PG 原生 FTS / PGroonga（可选）/ external 第三方首选 SeekStorm（待 PoC） | `55` D-32/D-37/D-62、`60` v7.4、`89` |
 | S3 存储 | `aws-sdk-s3` | 16 |
 | Redis | `redis` | 17 |
-| 搜索 | backend adapter（实例级三模式：native 默认 / PGroonga 可选 / external 推迟） | `55` D-32、`60` v7 |
+| 搜索 | backend adapter（实例级三模式：native 默认 / PGroonga 可选 / external 第三方首选 SeekStorm，待 PoC） | `55` D-32/D-62、`60` v7.4、`89` |
 | 验证 | `validator` | 25 |
 | 事件总线 | `tokio::sync::broadcast` | 37 |
 | CLI | `clap` | 33 |

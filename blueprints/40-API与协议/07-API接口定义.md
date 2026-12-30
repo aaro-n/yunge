@@ -1,8 +1,8 @@
 # API接口定义 — OPDS 主干 + 自定义扩展
 
-> **更新日期**：2026-12-29（P0/P1 分层；JWT；RFC 9457）
-> 🔴 **P0 / P1 边界（`55` D-44/D-48/D-50）**：P0 使用 `78` §2 最小 REST API（认证/书库/原始 PDF 上传/进度/书签/9 字段高亮）；OPDS/KOReader/Kobo/WebDAV、W3C 完整标注、搜索、内容包同步均为 **P1/P2**，不进入春节验收。
-> **认证**：JWT HS256（24h）+ P1 API Key（`55` D-04）；错误体统一 RFC 9457（`43`）。
+> **更新日期**：2026-12-30（P0/P1 分层；JWT + `token_version`；RFC 9457；高亮 `rects[]`）
+> 🔴 **P0 / P1 边界（`55` D-44/D-48/D-50）**：P0 使用 `78` §2 最小 REST API（认证/书库/原始 PDF 上传/进度/书签/高亮 `rects[]`）；OPDS/KOReader/Kobo/WebDAV、W3C 完整标注、搜索、内容包同步均为 **P1/P2**，不进入春节验收。
+> **认证**：JWT HS256（24h，claims `uid/sub/tv`）+ 每次认证按 `uid` 查 `users.token_version/is_active`（`55` D-04；2026-12-30 拍板）；P1 API Key；错误体统一 RFC 9457（`43`）。
 > **交互式文档**：本文档描述的所有 API 均通过 `utoipa` 自动生成 OpenAPI 规范，并提供 Swagger UI。详见 `46-OpenAPI规范生成.md`。
 > **协议规范**：
 > - [OPDS 2.0](https://github.com/opds-community/specs) `opds-2.0.md`
@@ -28,7 +28,7 @@
 | **扩展协议** | RESTful JSON — 上传、管理；正文搜索端点契约见 `60` v7.3/`71`（实例级三模式 `native`/`pgroonga_full`/`external`） |
 | **同步协议** | Readium Locator（进度定位） + W3C Web Annotation（高亮/注释） |
 | **兼容同步** | KOReader Sync Protocol + WebDAV（第三方阅读器进度同步） |
-| **认证** | Bearer SessionToken + API Key（详见 `15-认证与安全.md`） |
+| **认证** | Bearer JWT（HS256）+ P1 API Key（详见 `15-认证与安全.md`） |
 | **内容协商** | OPDS 路由通过 `Accept` 头区分 Atom XML / JSON-LD |
 | **版本** | `/opds/` 无版本号（协议自带版本），`/api/v1/` 带版本 |
 | **条件请求** | 所有 GET API 返回 `ETag` + `Cache-Control`，所有 PUT/PATCH 支持 `If-Match` 乐观锁 |
@@ -46,7 +46,7 @@
 | `GET /sync/annotations` | `MAX(annotations.modified_iso)` | `private, no-cache` |
 | `GET /documents` | `MAX(documents.updated_at)` | `private, max-age=60` |
 | `GET /opds/catalog` | `MAX(documents.updated_at)` | `public, max-age=300` |
-| `GET /files/{s3_key}` | — | `no-store`（302 本身不缓存） |
+| `GET /api/v1/files/{*s3_key}` | — | `private, no-store`（302 本身不缓存；目标为短期预签名 URL） |
 
 **If-Match 用于 PUT/PATCH**（防并发覆盖）：
 
@@ -86,10 +86,15 @@
                     ┌─────────────────────────────┐
                     │   documents                 │  文档管理
                     ├─────────────────────────────┤
-                    │ POST /api/v1/documents/imports/presign │ 内容包预签名上传
-                    │ POST /api/v1/documents/imports/{job_id}/complete │ 校验并提交导入
-                    │ GET  /api/v1/import-jobs/{id} │ 导入任务状态
-                    │ GET  /files/*               │ 文件代理（→ S3 签名 URL）
+                    │ POST /api/v1/documents/uploads │ P0 原始 PDF 上传初始化（single/multipart）
+                    │ POST /api/v1/documents/uploads/{upload_id}/parts │ P0 Multipart 分片预签名 URL
+                    │ POST /api/v1/documents/uploads/{upload_id}/complete │ P0 幂等完成/触发归档
+                    │ POST /api/v1/documents/uploads/{upload_id}/abort │ P0 取消 Multipart 上传
+                    │ GET  /api/v1/documents/uploads/{upload_id} │ P0 上传/归档状态
+                    │ POST /api/v1/documents/imports/presign │ P1 内容包预签名上传（非 P0）
+                    │ POST /api/v1/documents/imports/{job_id}/complete │ P1 校验并提交导入
+                    │ GET  /api/v1/import-jobs/{id} │ P1 导入任务状态
+                    │ GET  /api/v1/files/{*s3_key} │ 鉴权后 302 到短期预签名 URL（不代理文件流）
                     └─────────────────────────────┘
 
                     ┌─────────────────────────────┐
@@ -355,7 +360,7 @@ PUT  /api/v1/admin/search/config
 <?xml version="1.0" encoding="UTF-8"?>
 <OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/">
   <ShortName>PDF 图书馆搜索</ShortName>
-  <Description>计划中的 PDF/EPUB 正文全文搜索；按 `55` D-37 三模式（`native` 默认 / `pgroonga_full` 可选 / `external` 推迟），随 `60` v7.3 契约推进，当前未实现</Description>
+  <Description>计划中的 PDF/EPUB 正文全文搜索；按 `55` D-37/D-62 三模式（`native` 默认 / `pgroonga_full` 可选 / `external` 第三方首选 SeekStorm，需 PoC 准入），随 `60` v7.4 契约推进，当前未实现</Description>
   <Url type="application/atom+xml"
        template="/opds/catalog/search?q={searchTerms}&amp;page={startPage?}&amp;language={language?}"/>
   <Url type="application/opds+json"
@@ -724,11 +729,31 @@ Flutter 客户端可创建全类型。Web 端可创建文本型标注，图形�
 
 > 🔴 **现行口径（2026-12-29，`55` D-50 / `72`）**：**P0 只上传原始 PDF**：`inbox/{drop_id}/original.pdf` → 服务端 `CopyObject` + SHA-256 → `raw/documents/{sha256}/original.pdf`（`16` S-4）。`yunge pack` 生成 BagIt + Readium 内容包（包内 `data/publication.json`）属于 **P1**，不得与 P0 原始上传混淆；旧 `upload`/`presign-upload`/`.bookpkg` 流程为历史。
 
-### 版本化内容包上传（拟定 API）
+### P0 原始 PDF 上传（现行契约；2026-12-30 补全）
+
+> P0 只上传原始 PDF（`55` D-50）；`upload_intents` 已为 P0 baseline 表（`55` D-60）；P0 支持 S3 Multipart（`55` D-61）；路径与字段为本节契约。
 
 | Method / path | 作用 | 约束 |
 | :-- | :-- | :-- |
-| `POST /api/v1/documents/imports/presign` | 创建 `import_jobs`、登记 `pack_id`/size/package SHA-256，返回短期 S3 staging URL | 认证后 owner 由 token 决定；不接受客户端指定最终 object key |
+| `POST /api/v1/documents/uploads` | 创建上传意图并返回单次 PUT 或多部分上传模式 | JWT 认证；请求 `{ filename, content_type, size, sha256? }`；校验 `application/pdf`、声明大小与配额；单次：返回 `{ upload_id, drop_id, upload_mode:"single", upload_url, method:"PUT", required_headers, expires_at }`；Multipart（超过可配置阈值）：返回 `{ upload_id, drop_id, upload_mode:"multipart", part_size, expires_at }`；`drop_id` 与 `inbox/{drop_id}/original.pdf` 由服务端生成，**不接受客户端指定最终 key** |
+| `PUT <upload_url>` | 单次模式：客户端直传 `inbox/{drop_id}/original.pdf` | 单对象、单方法、短期（15–60 分钟）；`Content-Type: application/pdf`；不经过应用节点 |
+| `POST /api/v1/documents/uploads/{upload_id}/parts` | Multipart 模式：申请指定分片的预签名 URL | 仅 owner 且状态 `uploading`；请求 `{ part_numbers: [..] }`；返回 `{ parts: [{ part_number, url, required_headers, expires_at }] }`；分片号范围由服务端按声明大小/`part_size` 校验，单分片单 URL 短期，URL 绑定该 `upload_id` 与对象 Key |
+| `PUT <part_url>` | Multipart 模式：CLI 直传单个分片 | 序列化分片 ETag 由客户端保存；失败可重试；不经过应用节点 |
+| `POST /api/v1/documents/uploads/{upload_id}/complete` | 幂等触发完成/校验/归档 | 单次模式空 body；Multipart 模式提交 `{ parts: [{ part_number, etag }] }`，服务端先 `CompleteMultipartUpload`，再走 `16` S-4 归档/校验；返回 `{ upload_id, status, document_id? }`；重复调用返回同一最终状态 |
+| `POST /api/v1/documents/uploads/{upload_id}/abort` | 取消上传（幂等） | 仅 owner；服务端调用 `AbortMultipartUpload` 并清理 inbox 临时对象；状态置 `aborted` |
+| `GET /api/v1/documents/uploads/{upload_id}` | 查询上传/归档状态 | 仅 owner；返回 `{ upload_id, status, upload_mode, part_size?, document_id?, expires_at }`；状态 `created/uploading/uploaded/verifying/archiving/ready/expired/failed/cleanup_pending/aborted`；`ready` 时返回 `document_id` 与文件入口 |
+
+- **权限与错误**：未认证 401；非本人/不存在 404（不泄露存在性）；状态冲突/重复完成 409；预签名过期 410；超过声明大小或配额 413；非 PDF 415；校验/分片列表不匹配 422；错误体统一 RFC 9457。
+- **失败与幂等**：重复 `complete`/`abort` 幂等；服务重启从 `upload_intents` 恢复；归档失败可重试；`inbox/` 对象仅在正式对象校验成功后删除；`ready` 前不对客户端暴露文档。
+- **Multipart 清理**：过期未完成的 Multipart 由服务端后台任务按 TTL 中止（`AbortMultipartUpload`）并清理 `inbox/`，不依赖 S3 事件通知；阈值/分片大小/并发数为服务端可配置项（默认值实现前按真实 PDF 与 R2/B2 实测锁定）。
+- **大小与配额**：P0 原始 PDF 上限与用户配额数值仍待维护者决定（`17` 待选择）；P1 内容包 64 MiB 不适用于 P0 原始 PDF。预签名 PUT 受供应商限制时不能替代服务端检查，归档前必须 `HeadObject` 复核实际大小。
+- **不提供**：服务端 `multipart/form-data` 代理接收原始文件、客户端指定 `raw/` Key、长效（7 天）预签名；S3 Multipart 由服务端控制、CLI 直传分片。
+
+### 版本化内容包上传（P1；拟定 API，非 P0）
+
+| Method / path | 作用 | 约束 |
+| :-- | :-- | :-- |
+| `POST /api/v1/documents/imports/presign` | 创建 `import_jobs`、登记 `pack_id`/size/package SHA-256，返回短期 S3 staging URL | 认证后 owner 由 token 决定；不接受客户端指定最终 object key；仅 P1 内容包（≤64 MiB） |
 | `PUT <presigned-url>` | CLI 将内容包直接上传 S3 staging | URL 短期、单对象、私有桶；上限 64 MiB；checksum 必须匹配 |
 | `POST /api/v1/documents/imports/{job_id}/complete` | 触发包校验、PG projection 导入和活动版本提交 | 幂等；校验失败保留旧 active version |
 | `GET /api/v1/import-jobs/{id}` | 查询导入阶段与错误 | `pending → verifying → importing_projection → ready/failed` |
@@ -775,15 +800,28 @@ Flutter 客户端可创建全类型。Web 端可创建文本型标注，图形�
 
 ## 📎 6.1. 文档内容访问（扩展）
 
-> **完整设计见** `16-S3存储方案.md`。所有 S3 文件通过 302 跳转到签名 URL（含 CDN）。
-> 签名 URL 缓存：Redis → PG → S3 SDK，有效期 7 天（AWS SigV4 硬上限，详见 16-S3存储方案.md）。
+> 🔴 **现行口径（2026-12-30，`55` D-38/D-50）**：文件交付**不代理文件流**。服务端在鉴权与归属校验后返回 `302`，`Location` 为 15–60 分钟预签名 URL（`direct_s3`）或 `edge_cdn` 签名 URL；响应 `Cache-Control: private, no-store`。**不缓存预签名 URL**（不使用 Redis/PG 7 天缓存），不把预签名 URL 写入数据库。
+>
+> `Range`/`206`/`416`/`Content-Range`/`Accept-Ranges`/`Content-Length` 由最终对象存储/CDN 按 HTTP 处理，服务端不解析 Range、不代理；浏览器/Flutter/OPDS 跟随 302 的行为按 `16` S-5 实测。
+
+| API | 说明 |
+|-----|------|
+| **GET** `/api/v1/documents/{id}/file` | 文档原始文件入口：鉴权 + 归属 → `302` 短期预签名 URL（`private, no-store`）；客户端直连对象存储 |
+| **GET** `/api/v1/files/{*s3_key}` | 统一文件入口：鉴权 + 归属/路径检查 → `302`；**不是服务端文件代理**，不得匿名或越权前缀 |
+| **GET** `/api/v1/documents/{id}` | 元数据与文件入口说明，不返回长效直连凭证 |
+
+> P0 不提供分页图片/缩略图/内容包文件接口；旧 manifest / `pages?format=url` / cover / `pdf_url` 为历史设计（见下）。
+
+### 历史文件访问草案（不实施）
+
+> ⚠️ 以下 manifest / `pages?format=url` / cover / `pdf_url`（7 天预签名）/ `/files/{s3_key}` 代理等均为旧设计，与现行 302 短期 URL 冲突，仅作历史参考。
 
 | API | 说明 |
 |-----|------|
 | **GET** `/api/v1/documents/{id}/manifest` | 文件清单 JSON（import_source + pages/images/thumbs 路径）。客户端首请求，判断走 PDF.js Range 还是直接 GET 单页 |
 | **GET** `/api/v1/documents/{id}/pages?format=url` | 返回所有页面的完整 URL 列表（Flutter 客户端一次性获取，缓存 7 天） |
 | **GET** `/api/v1/documents/{id}/cover` | 封面（→ 302 → CDN/S3） |
-| **GET** `/files/{s3_key}` | 统一文件代理端点 → 302 → CDN/S3 |
+| **GET** `/files/{s3_key}` | 旧文件代理端点 → 302 → CDN/S3 |
 
 > 前端 HTML：`<img src="/files/{doc_id}/thumbs/001.jpg">`、`<embed src="/files/{doc_id}/pages/001.pdf">`
 > Flutter：`GET /api/v1/documents/{id}/pages?format=url` 一次性拿全部 URL 存本地。
@@ -849,18 +887,18 @@ pub fn encode_file_key(s3_key: &str) -> String {
 
 > **完整设计见** `15-认证与安全.md`。此处仅列出端点摘要。
 >
-> 认证方案：**JWT（HS256，24h，Claims 含 `uid`/`sub`）+ API Key（SHA256 存储）**（`55` D-04）。Session Token（Redis）已废除，仅保留在 `15` 的历史设计记录中。
+> 认证方案：**JWT（HS256，24h，Claims 含 `uid`/`sub`/`tv`；每次认证按 `uid` 查主键 `users.token_version/is_active`）+ P1 API Key（SHA256 存储）**（`55` D-04；2026-12-30 拍板）。Session Token（Redis）已废除，仅保留在 `15` 的历史设计记录中。
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| **POST** | `/api/v1/auth/register` | 注册（注册即登录，返回 token） |
-| **POST** | `/api/v1/auth/login` | 登录（返回 JWT） |
-| **POST** | `/api/v1/auth/logout` | 登出（客户端丢弃 JWT；服务端无状态，不建黑名单） |
+| **POST** | `/api/v1/auth/register` | 首个管理员：仅 `users` 为空时允许（事务/锁防并发），注册即登录返回 token 与管理员角色；之后关闭公开注册 → 403 |
+| **POST** | `/api/v1/auth/login` | 登录（邮箱/用户名 + 密码）→ 返回 `{ token, user }`；JWT 含 `uid/sub/tv` |
+| **POST** | `/api/v1/auth/logout` | `204`；客户端丢弃 JWT；服务端不建黑名单，旧 token 到 exp（≤24h）前仍有效 |
 | **GET** | `/api/v1/auth/me` | 获取当前用户信息 |
-| **PUT** | `/api/v1/auth/password` | 修改密码（踢出所有设备） |
-| **GET** | `/api/v1/auth/api-keys` | 列出 API Key |
-| **POST** | `/api/v1/auth/api-keys` | 创建 API Key（明文仅展示一次） |
-| **DELETE** | `/api/v1/auth/api-keys/{id}` | 删除 API Key |
+| **PUT** | `/api/v1/auth/password` | 验旧密码；同事务更新 Argon2id 哈希 + `token_version += 1`，全部旧 token 立即失效（踢出所有设备） |
+| **GET** | `/api/v1/auth/api-keys` | **P1**：列出 API Key |
+| **POST** | `/api/v1/auth/api-keys` | **P1**：创建 API Key（明文仅展示一次） |
+| **DELETE** | `/api/v1/auth/api-keys/{id}` | **P1**：删除 API Key |
 
 ---
 

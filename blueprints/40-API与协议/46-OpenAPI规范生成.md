@@ -182,7 +182,7 @@ impl Modify for SecurityAddon {
     tags(
         (name = "auth", description = "认证：注册 / 登录 / 登出 / me / 密码（JWT）；API Key 管理为 P1"),
         (name = "documents", description = "文档：上传原始 PDF / 列表 / 详情 / 删除"),
-        (name = "highlights", description = "P0 最小高亮（9 字段契约，04 §4A）"),
+        (name = "highlights", description = "P0 最小高亮（04 §4A，`rects[]` 多矩形）"),
         (name = "bookmarks", description = "P0 独立书签表"),
         (name = "annotations", description = "P1/P2：W3C Web Annotation（完整批注）"),
         (name = "progression", description = "阅读进度（P0 REST）"),

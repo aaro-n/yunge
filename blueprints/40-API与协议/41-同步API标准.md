@@ -2,7 +2,7 @@
 
 > **定位**：本文档是对外发布的 REST API 设计参考。
 > **P0 / P1 边界（2026-12-29，`55` D-44/D-49）**：
-> - **P0 使用 `78` §2 的最小 REST API**：认证登录、书库（文档列表/详情/删除）、原始 PDF 上传、阅读进度、书签、最小高亮（`04` §4A 9 字段）。错误体统一 RFC 9457 `application/problem+json`（`43`）。
+> - **P0 使用 `78` §2 的最小 REST API**：认证登录、书库（文档列表/详情/删除）、原始 PDF 上传、阅读进度、书签、最小高亮（`04` §4A，`rects[]` 多矩形，`55` D-56）。错误体统一 RFC 9457 `application/problem+json`（`43`）。
 > - 本文的 W3C Web Annotation 完整模型、`/sync/annotations` 增量同步（`since_version` 游标/分页/`410`）、OPDS Progression、KOReader/Kobo/WebDAV 兼容层均为 **P1/P2 设计**，不进入春节 P0 验收。
 > - **禁止**把 `modified`/ISO8601 时间戳作为同步游标；P1 增量游标只用服务端 `sync_version`（D-49）。
 > - P0 认证：JWT HS256（24h，不建 Redis 黑名单）+ P1 API Key；Session Token/Redis 描述已废弃（D-04）。

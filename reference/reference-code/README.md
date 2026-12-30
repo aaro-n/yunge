@@ -3,7 +3,7 @@
 > **定位**：本目录包含从 `reference/projects/` 下参考项目中提取的核心设计模式，用 **Rust/Axum/SQLx** 重写（前端/规范类为 TypeScript/文档）。每个文件头注释中包含原始 Git 仓库地址和源码位置，便于在本地参考项目删除后仍可精确溯源。路径均以仓库根目录为准。
 > **基座调研**：[`83-基座参考项目复核与调整建议.md`](../../blueprints/95-参考与研究/83-基座参考项目复核与调整建议.md)；早期溯源见 [`53-技术吸收与溯源指南.md`](../../blueprints/95-参考与研究/53-技术吸收与溯源指南.md)。
 >
-> **更新日期**：2026-12-29（新增 13 个基座模式文件：来自 `realworld-axum-sqlx` / `clean-axum` / `task-list.rs` / `stump` 的 8 个 + `realworld-go` / `modular-monolith-reference` / `kasbuunk-monolith` / `zino` 的 4 个 + 基座启动骨架整合 1 个）
+> **更新日期**：2026-12-30（新增 13 个基座模式文件：来自 `realworld-axum-sqlx` / `clean-axum` / `task-list.rs` / `stump` 的 8 个 + `realworld-go` / `modular-monolith-reference` / `kasbuunk-monolith` / `zino` 的 4 个 + 基座启动骨架整合 1 个；2026-12-29 评审回应新增 PDF 高亮多矩形坐标契约、JWT 撤销/Argon2 并发闸门 #36-37，见 `blueprints/95-参考与研究/84-2026-12-29-评审回应-上游处理方式调研与参考同步.md`；2026-12-30 缓存研究新增 3 个最小参考模式 #38-40（Moka `get_with`/Singleflight、PG LISTEN/NOTIFY 状态机、Redis tracking 边界）；同日扩展数据复用研究新增 #41-42（HTTP 条件请求/缓存策略边界、服务端响应缓存命中流程）；均 REFERENCE_ONLY、未编译、未接入、不引入依赖；机制与证据见 `blueprints/95-参考与研究/86` 与 `blueprints/10-架构/87` §19）
 >
 > **AI 查法**：先看下方「按任务选文件」→ 只打开需要的 1-2 个文件并读头部来源注释 → 需要完整源码去 `../projects/README.md` 定位。带 🗄️/⚠️ 的文件（见「已知问题」）不得照抄。
 
@@ -19,6 +19,10 @@
 | S3 存储边界 | `storage_accessor_boundary.rs`（#34） |
 | 启动关闭 / 压缩白名单 | `graceful_shutdown_cleanup.rs`（#29）、`compression_predicate.rs`（#30） |
 | feature 间边界（只走 contracts） | `module_contracts_boundary.rs`（#32） |
+| PDF 高亮多矩形/跨引擎坐标 | `pdf_highlight_rects_model.rs`（#36）+ `projects/pdfrx` / `zotero-reader` / `pdfjs` |
+| JWT 撤销 / 禁用账号 / Argon2 并发限制 | `jwt_security_stamp_check.rs`（#37）+ `projects/kavita-upstream` |
+| 缓存未命中合并 / PG 变更通知 / Redis tracking 边界（仅研究参考） | `cache_moka_get_with_singleflight.rs`（#38）、`cache_pg_notify_state_machine.rs`（#39）、`cache_redis_tracking_boundary.rs`（#40）；见 `blueprints/95-参考与研究/86` |
+| 数据复用/HTTP 条件请求/响应缓存命中流程（仅研究参考） | `http_cache_conditional_policy.rs`（#41）、`data_reuse_response_cache_flow.rs`（#42）；见 `blueprints/10-架构/87` §19 与 `88` §9 |
 | 旧方案（已取代/不完整） | 先看本文「已知问题 / 未完整提取清单」，不要直接照抄 |
 
 ---
@@ -79,6 +83,34 @@
 | 35 | `base_skeleton.rs` | `79` §2.1/§2.1a / `55` D-45/D-52/D-53 | 上述 8 个基座项目整合（realworld-axum-sqlx / clean-axum / task-list.rs / stump / realworld-go） | 基座启动骨架整合：Config fail-fast → tracing → PgPool + migrate → Storage → AppState → Router + request_id + UserContext extractor →优雅关闭 | 🔲 |
 
 > 状态：✅ = 曾被旧实现吸收（旧 `src/`/`web/` 已按 `55` D-54 废弃，重建按 `79` 重新落地） | 🔲 = 已提取参考，待重建/后续实现 | 🗄️ = 历史方案（已被新决策取代，不要照此实现） | ⚠️ = 存在已知问题/旧语法，见下方「已知问题」
+
+## 评审回应新增（2026-12-29，REFERENCE_ONLY）
+
+> 来源与取证见 `blueprints/95-参考与研究/84`；参考源码登记见 `../projects/README.md` §十。两项均为 **REFERENCE_ONLY（未编译/未接入）**；2026-12-30 维护者已拍板：#36 坐标契约 `55` D-56、#37 JWT/Argon2 `55` D-57（已采纳，代码仍未接入）。
+
+| # | 文件 | 对应蓝图 | 来源项目 | 核心模式 | 状态 |
+|---|------|---------|----------|----------|:---:|
+| 36 | `pdf_highlight_rects_model.rs` | `04` §4A / `55` D-56 / `78` §4 / `23` / `11` | `pdfrx` (MIT, `pdfrx-v3.9.1`) + `zotero/reader` (AGPL-3.0, 仅数据模型) + `pdf.js` (Apache-2.0, `v6.5.438`) + Readium Locator | `rects[]` 多矩形坐标契约（**PDF 用户空间未旋转、左下原点 Y 向上，归一化到有效 CropBox**，0..1，4 位小数；0-based `page_index`；旋转不烘焙；数组顺序 = 展示页视觉阅读顺序；跨页 P0 拆分）——2026-12-30 契约已冻结（D-56） | 🔲 |
+| 37 | `jwt_security_stamp_check.rs` | `15` §零 / `79` §2.1 / `55` D-04/D-48/D-51/D-57 | `Kavita` (GPL-3.0, 行为参考，不复制代码) + 评审意见 | 验签后 DB 校验 `token_version`/`is_active`（Kavita `SecurityStamp` 模式）实现改密/禁用即时失效；首个管理员仅零用户时开放；Argon2 `spawn_blocking` + Semaphore 并发闸门——2026-12-30 已采纳（D-57） | 🔲 |
+
+## 缓存研究新增（2026-12-30，REFERENCE_ONLY）
+
+> 来源与取证见 `blueprints/95-参考与研究/86`（调研）、`85`（讨论史）、`10-架构/87`（蓝图研究稿）、`88`（待选择）；参考源码登记见 `../projects/README.md` §十一。三项均为 **REFERENCE_ONLY（未编译、未接入、未引入依赖）**；不代表已选型/已实施/已写 `55`。
+
+| # | 文件 | 对应蓝图 | 来源项目 | 核心模式 | 状态 |
+|---|------|---------|----------|----------|:---:|
+| 38 | `cache_moka_get_with_singleflight.rs` | `87` §4/§12 / `88` #6 | `moka`（commit `661777ee0d7aeffc8b05c019fa1c558457f01ef6`）+ `golang/sync`（commit `1f920df1e8fcf601d1aaf0f2ea500e1d2ccce105`） | Moka `get_with`/`try_get_with` per-key 原子初始化 + singleflight 语义（并发 miss 合并；超时/取消/错误/panic 边界；不自研淘汰算法） | 🔲 |
+| 39 | `cache_pg_notify_state_machine.rs` | `87` §6 / `88` #17/#18 | `postgres` `REL_19_0`（trigger/notify/listen/logicaldecoding 文档，`cache-postgres`） | Trigger + LISTEN/NOTIFY 非持久队列；`Coherent/Uncertain/Resyncing` 状态机；启动/重连先 Resync 再信通知；Payload 精简 | 🔲 |
+| 40 | `cache_redis_tracking_boundary.rs` | `87` §4/§9/§12 / `88` #3/#5 | `redis`（commit `3e14ddad960a2a723c627213a90282323c12d03a`）+ `valkey`（commit `9987e2bd6ee2ffa4283f68f968e117a78406ce93`） | client-side caching/tracking 只负责 Redis key 失效，不是 PG 权威通知；失效消息只清 L1 可重建缓存，不确定即回 PG；P0 不启用 Redis | 🔲 |
+
+## 数据复用扩展研究新增（2026-12-30，REFERENCE_ONLY）
+
+> 来源与取证见 `blueprints/10-架构/87` §19（数据复用/HTTP/同步扩展）与 `blueprints/95-参考与研究/86` §10–§11；参考源码/RFC 登记见 `../projects/README.md` §十二。两项均为 **REFERENCE_ONLY（未编译、未接入、未引入依赖）**；不代表实现/选型/写入 `55`。
+
+| # | 文件 | 对应蓝图 | 来源项目 | 核心模式 | 状态 |
+|---|------|---------|----------|----------|:---:|
+| 41 | `http_cache_conditional_policy.rs` | `87` §19.2 / §5.3 / §10；`88` §9 | RFC 9110/9111（`cache-rfcs`）+ GitHub API 文档 + Microsoft API Guidelines + Cloudflare 文档 | 条件 GET（If-None-Match→304）、If-Match 写并发、Cache-Control/private/no-store/Vary/stale 边界；明确 304 必须基于服务端已缓存字节/可信版本，鉴权先于缓存 | 🔲 |
+| 42 | `data_reuse_response_cache_flow.rs` | `87` §19.1 / §3–§6/§12；`88` #1/#2/#6/#7、§9 | 本仓库研究稿（综合 87 §19、RFC 9110/9111、#38/#39） | 服务端响应缓存命中流程：鉴权后按用户/版本/表示 Key 查缓存，`Coherent`+版本匹配时直接返回已存字节/304（0 业务 SQL/0 计算/0 序列化）；写入提交后失效；Uncertain→回源/重同步 | 🔲 |
 
 ---
 
@@ -155,7 +187,7 @@ cp reference-code/thin_app_state_bootstrap.rs src/main.rs
 
 ---
 
-> **📋 完整性确认**：本目录覆盖了核心参考项目的可代码化设计模式；2026-12-29 起已补齐 `realworld-axum-sqlx` / `clean-axum` / `task-list.rs` / `stump` 的 8 个基座模式、`realworld-go` / `modular-monolith-reference` / `kasbuunk-monolith` / `zino` 的 4 个模式，以及整合基座启动骨架 `base_skeleton.rs`（§基座模式 #23-35）。其余项目仍按旧提取结果保留；新需求出现时再补。
+> **📋 完整性确认**：本目录覆盖了核心参考项目的可代码化设计模式；2026-12-29 起已补齐 `realworld-axum-sqlx` / `clean-axum` / `task-list.rs` / `stump` 的 8 个基座模式、`realworld-go` / `modular-monolith-reference` / `kasbuunk-monolith` / `zino` 的 4 个模式，以及整合基座启动骨架 `base_skeleton.rs`（§基座模式 #23-35）；同日评审回应新增 #36-37（PDF 高亮多矩形坐标、JWT 撤销/Argon2 并发）；**2026-12-30 缓存架构研究新增 #38-40；数据复用扩展研究新增 #41-42（均 REFERENCE_ONLY、未编译/未接入、不引入依赖）**。其余项目仍按旧提取结果保留；新需求出现时再补。
 > 每个文件包含：
 > - ✅ 原始 Git 仓库地址
 > - ✅ 具体的源码文件路径
