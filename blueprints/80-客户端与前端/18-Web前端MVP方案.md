@@ -68,7 +68,7 @@ React 19 + TypeScript 5.7
 │     `src/index.ts` — `fetchEventSource(url, { headers, signal, onmessage })`
 ├── 拖拽上传: react-dropzone（零样式，仅 hooks；P1 内容包流程只收 `yunge` 内容包；P0 原始 PDF 上传走 Windows/CLI）
 ├── 表单: react-hook-form + zod
-└── 搜索：当前仅元数据搜索；正文搜索提交原始查询，由服务端按三模式处理（`native` 默认 / `pgroonga_full` 可选 / `external` 推迟，`55` D-37）。客户端不承担在线分词；正文搜索实现随 `60` v7.3 契约推进
+└── 搜索：当前仅元数据搜索；正文搜索提交原始查询，由服务端按三模式处理（`native` 默认 / `pgroonga_full` 可选 / `external` 第三方首选 SeekStorm，需 PoC 准入，`55` D-37/D-62）。客户端不承担在线分词；正文搜索实现随 `60` v7.4 契约推进
 ```
 
 ### 2.3 为什么是这些？
@@ -748,7 +748,7 @@ Koodo Reader src/components/             本项目对应位置
 
 ### 8.1 搜索请求契约
 
-Web 在线搜索直接发送原始查询文本，由服务端按实例级三模式规范化及查询：`native`（PG 原生 FTS，默认）/ `pgroonga_full`（用户自装 PGroonga 后全库启用）/ `external`（第三方搜索推迟；`55` D-37 / `60` v7.3）。Web 不加载分词 WASM 作为必需依赖；任何客户端侧分词只允许作为不改变 API 查询语义的可选输入辅助。
+Web 在线搜索直接发送原始查询文本，由服务端按实例级三模式规范化及查询：`native`（PG 原生 FTS，默认）/ `pgroonga_full`（用户自装 PGroonga 后全库启用）/ `external`（第三方首选候选 SeekStorm，待 PoC；Tantivy/Groonga 历史/备选；`55` D-37/D-62 / `60` v7.4）。Web 不加载分词 WASM 作为必需依赖；任何客户端侧分词只允许作为不改变 API 查询语义的可选输入辅助。
 
 ```typescript
 // 将用户输入原样提交；后端负责权限过滤、规范化、搜索和稳定分页。

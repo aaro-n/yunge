@@ -8,7 +8,7 @@
 > **更新日期**：2026-12-29（按 `55` D-27/D-43/D-50 分层）
 >
 > **定位**：本文 = **P1 客户端 CLI（`yunge pack`）的 PDF 提取处理**：纯文字提取 + 页级定位，不提取坐标，不渲染，不修改源文件。服务端不解析原 PDF，只校验内容包并导入（P1）。
-> **搜索决策（`55` D-37 / `60` v7.3）**：提取文本写入 PG `document_chunks.content_nfc`。实例级三模式 `native`（默认）/ `pgroonga_full`（用户自装 PGroonga 可选）/ `external`（第三方搜索推迟）。PG 保持 metadata、ACL 与活动版本权威；正文搜索与内容包均不进入春节 P0。
+> **搜索决策（`55` D-37/D-62 / `60` v7.4）**：提取文本写入 PG `document_chunks.content_nfc`。实例级三模式 `native`（默认）/ `pgroonga_full`（用户自装 PGroonga 可选）/ `external`（第三方首选候选 SeekStorm，待 PoC；Tantivy/Groonga 历史/备选）。PG 保持 metadata、ACL 与活动版本权威；正文搜索与内容包均不进入春节 P0。
 > **内存预算（P1 CLI 提取）**：≤ 60MB / 次（提取进程并发=1；服务端不运行提取）。
 > **参考基准**：
 > - [mozilla/pdf.js](https://github.com/mozilla/pdf.js) `src/display/api.js` — PDF 渲染标准，客户端需 `Range` 请求按需加载
@@ -394,7 +394,7 @@ mod tests {
 
 1.  **坐标优先，文本为辅**：对于 PDF 高亮，系统应主要依赖前端计算的**坐标**（即 `FragmentSelector` 中的 `viewrect`）来进行存储和渲染。这是最可靠的定位方式。
 2.  **文本作为回退和搜索**：`TextQuoteSelector` 中存储的 `exact`（高亮文本）和 `prefix`/`suffix`（上下文）主要用于：
-    *   **全文搜索**：按 `55` D-37 / `60` v7.3 三模式——`native` 默认、`pgroonga_full` 可选、`external` 推迟；任何模式下 PG 都复核 ACL、版本与 `content_nfc`。正文搜索实现随 `60` 契约推进。
+    *   **全文搜索**：按 `55` D-37/D-62 / `60` v7.4 三模式——`native` 默认、`pgroonga_full` 可选、`external` 第三方首选 SeekStorm（需 PoC 准入；Tantivy/Groonga 历史/备选）；任何模式下 PG 都复核 ACL、版本与 `content_nfc`。正文搜索实现随 `60` 契约推进。
     *   **跨文档迁移**：如果用户将标注导出并尝试应用到另一个版本的 PDF 上，文本匹配是唯一可能成功的定位方式。
     .
 3.  **文本规范化**：搜索 normalizer 以 `60` §5 为唯一规范。标注定位文本与搜索索引文本是不同契约，不得自行删除换行、改大小写后覆盖 `content_nfc` 或 W3C selector 原文。

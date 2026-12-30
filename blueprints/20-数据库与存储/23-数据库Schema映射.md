@@ -15,11 +15,11 @@
 
 | 领域对象 | P0 表 | 来源 | 说明 |
 |----------|--------|------|------|
-| User | `users` | `04` §1 | 认证与用户隔离，不建演示用户 |
+| User | `users` | `04` §1 | 认证与用户隔离，不建演示用户；P0 含 `is_active`/`token_version`（2026-12-30 JWT 撤销收敛） |
 | Document | `documents` | `04` §2 | 原始 PDF 元数据：`storage_key`/`source_sha256`/`original_filename`/`mime_type`/`file_size`/`document_version` |
 | Progression | `progressions` | 本文 §六 | Readium Locator 兼容；P0 单 Windows 客户端在线写入 |
 | Bookmark | `bookmarks` | `04` §5 | 独立表，唯一书签入口；不使用 annotations 特例 |
-| Highlight | `highlights` | `04` §4A | 9 字段最小契约：`document_id/document_version/page_index/selected_text/prefix_text/suffix_text/normalized_rect/annotation_content/created_at` |
+| Highlight | `highlights` | `04` §4A | 最小定位契约（2026-12-30 收敛为多矩形）：`document_id/document_version/page_index(0-based)/selected_text/prefix_text/suffix_text/rects[]/annotation_content/created_at`；坐标契约见 `04` §4A |
 | API Key | `api_keys` | 本文 §七 | **P1**，P0 只使用 JWT |
 | W3C Annotation | `annotations` | 本文 §二 | **P1/P2**，不进 P0 baseline |
 

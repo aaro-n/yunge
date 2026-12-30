@@ -1,7 +1,7 @@
 # OneOrMany<T> 完整实现 — W3C JSON 单值/数组的 Serde 处理（P1/P2 参考）
 
 > 🔴 **P1/P2 参考；不得直接复制旧实现**。本节已按 2026-12-29 审查修正四个问题：① `DerefMut` 可把内部 `Vec` 置空，已删除；② `is_empty()` 不再恒返回 `false`，另增 `is_single()`；③ `first()/first_mut()` 依赖“非空不变量”，仅通过 `one()`/`from_vec()` 构造；④ 反序列化改用通用 `#[serde(untagged)]` 辅助枚举，不再用 `serde_json::Value`，对其他 Serde 格式也成立。
-> **P0 说明**：P0 高亮使用 `04` §4A 9 字段契约，不需要 `OneOrMany`；本类型仅 P1/P2 W3C 模型使用。
+> **P0 说明**：P0 高亮使用 `04` §4A 契约（`rects[]` 多矩形），不需要 `OneOrMany`；本类型仅 P1/P2 W3C 模型使用。
 >
 > **定位**：W3C Web Annotation 规范中多个字段（`body`、`target`、`creator`、`audience` 等）允许是单对象或数组。本文档给出 `OneOrMany<T>` 的修正实现。
 > **参考基准**：[Kotlin Toolkit Locator.kt](https://github.com/readium/kotlin-toolkit)（JSON `"fragment"` vs `"fragments"` 兼容处理）、W3C Web Annotation Model §3.2.1。

@@ -28,7 +28,14 @@ yunge
 └── doctor         检查服务端连通性、令牌、配置
 ```
 
-- `upload` 只做原始文件投递（申请预签名 PUT → 写 `inbox/{drop_id}/original.pdf` → 调 commit/服务端归档），不做文本提取、不改写 PDF。
+- `upload` 只做原始文件投递（申请上传意图 → 单次预签名 PUT 或 Multipart 分片上传 `inbox/{drop_id}/original.pdf` → 调 complete/服务端归档），不做文本提取、不改写 PDF。
+- **上传契约（2026-12-30，`55` D-60/D-61；与 `07` §6、`16` S-4 一致）**：
+  - 初始化：`POST /api/v1/documents/uploads` 提交 `filename`/`content_type`/`size`/可选 `sha256`，获得 `upload_id`、`drop_id`、`upload_mode`、`expires_at`；单次模式同时返回 `upload_url`/必需请求头，Multipart 模式返回 `part_size`；不得自行拼接或指定 `raw/` Key。
+  - 上传方式：小于服务端阈值的文件用预签名单次 `PUT` 直传；超过阈值由服务端返回 `multipart`，CLI 通过 `POST /api/v1/documents/uploads/{upload_id}/parts` 申请分片预签名 URL，逐片上传并记录 ETag，完成后向 `complete` 提交 `{ parts: [{ part_number, etag }] }`；服务端控制 `CreateMultipartUpload`/`CompleteMultipartUpload`/`AbortMultipartUpload`（`55` D-61）。阈值/分片大小以服务端下发为准，可配置，不得自行决定或依赖 rclone。
+  - 中断与恢复：`upload` 本地记录 `upload_id`、`upload_mode`、`part_size` 与已完成分片/ETag；单次模式可在有效期内重试 `PUT`，Multipart 模式续传缺失分片（分片 URL 过期时重新申请）；取消或最终失败时调用 `abort`。URL 过期/403/410 后重新申请分片 URL 或重新初始化；`complete` 幂等，重试不得重复建文档；可通过 `GET /api/v1/documents/uploads/{upload_id}` 查状态。服务端重启恢复依赖 `upload_intents`（`04` §2.1，D-60）；过期未完成 Multipart 由服务端后台任务中止/清理。
+  - 大小与限额：P0 原始 PDF 上限与用户配额数值待维护者决定（`17`）；P1 内容包 64 MiB 上限与 P0 原始 PDF 上限是两个口径，不得混用。上传前本地检查大小；服务端归档前 `HeadObject` 复核实际大小，超额显式失败并触发清理。
+  - SHA-256：CLI **可以**本地流式计算并随初始化声明（可选）；服务端归档时重新流式计算并以其为权威值，不匹配返回 422 并清理；CLI 不得把本地哈希当作服务端已校验。
+  - 预签名与重试：URL（单次与分片）短期（15–60 分钟）、单对象、单分片、单方法；`PUT` 必须带服务端要求的请求头（至少 `Content-Type`）；不得日志输出 URL/签名；仅对幂等 `PUT`/分片 `PUT` 在有效期内做有限次重试，超时/过期重新申请。
 - 失败输出 RFC 9457 风格错误信息到 stderr，非零退出码；不得静默降级为本地处理。
 - P1 再新增：`pack`（生成内容包）、可选 `inspect`/`validate` 等；子命令名与职责见 `33` §一。
 
@@ -92,7 +99,7 @@ yunge
 
 ## 二-B、历史方案：服务端 Jieba 加载策略（已废弃，仅作决策记录）
 
-> **状态校正**：本节及“resident daemon”续节是废弃的应用层 Jieba 历史方案，不属于当前实现。在线搜索按 `55` D-37 三模式（`native` 默认 / `pgroonga_full` 可选 / `external` 推迟）。CLI 只提取/打包，不生成在线 tokens。离线搜索若纳入范围，另行决策。
+> **状态校正**：本节及“resident daemon”续节是废弃的应用层 Jieba 历史方案，不属于当前实现。在线搜索按 `55` D-37/D-62 三模式（`native` 默认 / `pgroonga_full` 可选 / `external` 第三方首选 SeekStorm，需 PoC 准入；Tantivy/Groonga 历史/备选）。CLI 只提取/打包，不生成在线 tokens；分析中间格式评估见 `72` §5.1/`89`。离线搜索若纳入范围，另行决策。
 
 > **前提澄清（历史口径，已被 `55` D-27 废除）**：以下「服务端 in-process 处理 pdf-extract」的设想不再成立——现行：服务端**不解析原文件**，只校验/导入内容包；提取全部在 `yunge`。服务端也永远不唤起 CLI 作为子进程。
 

@@ -1,6 +1,6 @@
 # Web Annotation 验证方案
 
-> **定位**：在 Rust 后端实现 W3C Web Annotation 数据模型验证（**P1/P2 设计，不进春节 P0**）。P0 只做 `04` §4A 9 字段高亮最小契约；W3C 完整选择器/JSON-LD 验证待 Windows 实测后再评估。
+> **定位**：在 Rust 后端实现 W3C Web Annotation 数据模型验证（**P1/P2 设计，不进春节 P0**）。P0 只做 `04` §4A 最小高亮契约（`rects[]` 多矩形，`55` D-56）；W3C 完整选择器/JSON-LD 验证待 Windows 实测后再评估。
 > **参考基准**：
 > - [W3C Web Annotation 规范](https://github.com/w3c/web-annotation) `model/wd/index.html`
 > - [validate-web-annotation](https://github.com/snvfk1n/validate-web-annotation) Node.js 实现
@@ -688,4 +688,4 @@ pub fn validate_against_schema(json: &serde_json::Value) -> Result<(), AppError>
 3. **平板手写**：文字批注参考 W3C Web Annotation；手写存矢量笔迹（PDF 有 Ink 批注类型）；现成组件是否支持需实测。
 4. **换版本后迁移批注**：同时保存引文及前后文（TextQuoteSelector）和位置；新版先按引文找，找不到列给人确认；扫描版只能靠页码和坐标。
 5. **离线同步冲突**：每条批注一个 UUID + 更新时间 + 软删除；不同条目自动合并；同一条两边都改就保留两份。
-6. **与春节 MVP 的关系**：Windows 高亮先用最小定位字段（`document_id/document_version/page_index/selected_text/prefix_text/suffix_text/normalized_rect/annotation_content/created_at`）实测，再决定是否升级到 W3C 多选择器。
+6. **与春节 MVP 的关系**：Windows 高亮先用最小定位字段（`document_id/document_version/page_index/selected_text/prefix_text/suffix_text/rects[]/annotation_content/created_at`，坐标契约见 `04` §4A；2026-12-30 收敛为多矩形）实测，再决定是否升级到 W3C 多选择器。
