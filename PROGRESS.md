@@ -1,12 +1,65 @@
 # 🏗️ 云阁 Yunge — 开发进度
 
-> 更新时间: 2026-12-29
+> 更新时间: 2026-12-30
 > 历史计划参考: `blueprints/00-总览/52-MVP最小可运行计划.md`（未按当前代码状态重排，不是当前执行清单）
 > **当前执行权威**: `blueprints/00-总览/78-2027春节开发计划与现行口径.md`（春节 **Windows 基础客户端 + 服务端 API P0；服务端不要求网页；Web 可选/最好有，不进 P0 验收**）；`26`/`76` 为历史
-> **架构唯一事实源**: `blueprints/10-架构/55-全局架构收敛决议.md`（含 2026-12-29 §1A；与其余蓝图冲突时以此为准）
+> **架构唯一事实源**: `blueprints/10-架构/55-全局架构收敛决议.md`（含 2026-12-29 §1A 与 2026-12-30 §1B–§1G；与其余蓝图冲突时以此为准）
 > **协作入口**: 根目录 `AGENTS.md`（硬红线）+ `CURRENT.md`（当前任务单）
 > ⚠️ **Greenfield 声明（`55` D-54）**：当前 `src/`、`web/` 为旧实现，已全部废弃；下文“当前代码状态”均只作历史记录，新实现按 `79` 从空白重建。
-> 状态口径：此文记录旧代码历史实现项；蓝图的“完成”只代表设计材料，不代表功能交付。
+> 状态口径：任务状态统一使用 `78` §2 的状态词（NOT STARTED / IN PROGRESS / IMPLEMENTED / TESTED / VERIFIED / BLOCKED / DEFERRED）；研究与文档推进另标 RESEARCHED（调研完成）/ DECIDED（已批准决策）/ DOCUMENTED（文档已同步），三者不等于实施、测试或验证完成。下文旧实现记录均为历史，不代表新基线已交付；蓝图的“完成”只代表设计材料。
+
+---
+
+## 📌 现行状态摘要（2026-12-30）
+
+- **当前阶段**：Greenfield 重建前准备期（免费准备期至 1/15，`78` §5）。
+- **已完成实际功能**：新基线尚未实现（无新 `src/base/`、`src/api/`、`src/features/` 功能）；旧 `src/`、`web/` 已按 `55` D-54 全部废弃，只作历史。
+- **已通过测试**：新实现无；旧实现测试结果为历史记录（数量记载不一致：README 27 / PROGRESS 43 / 2026-12-29 旧 CURRENT 记录 57），不作交付证据。
+- **真实环境验证**：本文件未记录任何新基线的 PG19 baseline 或四项探针验证结果（相关前置见 `78` §5）；不把未记录推断为已完成。
+- **当前阻塞**：本文件未记录已确认阻塞；不代表不存在，需按 `CURRENT.md` 与 `78` §5 核对前置条件。
+- **下一步**：按 `CURRENT.md` 任务单推进（任务 2 为 P0 前置，任务 3 为免费准备期；优先级以任务单为准）；文档研究完成不等于实现/验证完成。
+- **状态用词**：按 `78` §2 的统一状态口径（NOT STARTED / IN PROGRESS / IMPLEMENTED / TESTED / VERIFIED / BLOCKED / DEFERRED）。
+
+---
+
+## 📅 2026-12-30 更新（文档与决策推进，非代码）
+
+> 以下均未改动旧代码/迁移；旧 `src/`、`web/` 按 `55` D-54 已废弃，新基线（PG19 baseline / 新服务端基座）仍未实现。
+
+### 评审收敛与决策（`55` §1B–§1G）
+
+- **D-56**（DECIDED / DOCUMENTED，实现 NOT_STARTED）：PDF 高亮定位契约 `rects[]` 多矩形（PDF 用户空间、0..1、4 位小数、旋转不烘焙、P0 单页跨页拆分）；同步 `04` §4A、`23`、`24`、`25`、`78` §4、`07`、参考代码 #36。
+- **D-57**（DECIDED / DOCUMENTED，实现 NOT_STARTED）：JWT 生命周期 `token_version`/`is_active` 每请求 PK 校验、首个管理员仅空库可注册、`Argon2id` 独立 `Semaphore` 并发闸门；同步 `15`、`07` §7、`04` users DDL、`23`、`78` §4，参考代码 #37 转正为已采纳（代码仍未接入）。
+- **D-58**（DECIDED / DOCUMENTED，实现 NOT_STARTED）：Flutter 客户端本地库统一 SQLite + Drift（`schemaVersion=1`，本地库为可重建缓存）；同步 `11` §三、`78` 现行口径表。
+- **D-59**（DECIDED / DOCUMENTED，实现 NOT_STARTED）：S3 `inbox/` 由服务端定时任务清理（TTL 可配置，不使用 S3 Lifecycle）；同步 `16` S-1/S-4/S-5，不改 D-38/D-50 对象布局。
+- **D-65**（DECIDED / DOCUMENTED，实现 NOT_STARTED）：Axum Greenfield 口径澄清——新代码直接 Axum 0.8（`{id}` / `{*rest}`），旧 `src/`、`web/` 不做 0.7→0.8 升级；D-20/D-42 过渡条款失效；同步 `78` §3、`90` §4.5/§9。
+- **D-66**（DECIDED / DOCUMENTED）：文件保护与修改授权统一，唯一完整清单归 `79` §5；D-36 旧指路由 D-66 取代（原文保留）；同步 `AGENTS.md`、`02`、`77`、`78`、`90`、`79`。Zed/GitHub 物理权限未配置/未验证。
+
+### 缓存架构研究（仅 RESEARCHED，不实施）
+
+- 讨论史 `95/85`、调研 `95/86`、长期蓝图研究稿 `10/87`、21 项待选择 `10/88`；`78` §4B 加预留口、`16`/`17` 加注。
+- 参考项目 `reference/projects/README.md` §十一登记 15 个 `cache-*`；`reference-code` #38-40（REFERENCE_ONLY，未编译/未接入/不引入依赖）。
+- 维护者确认缓存键前缀 `yunge:`；**缓存架构仍不写 `55`、不实施、不改计划，维护者确认前不得实施**（`78` §4B）。
+- 扩展研究（数据复用/HTTP 其他协议/同步边界）：并入 `95/85` §4A、`95/86` §10–§11、`10/87` §19、`10/88` §9；`reference/projects/README.md` §十二 7 个目录、`reference-code` #41-42（均仅研究，不写 `55`/不改 `78`；不再保留 `research/` 目录）。
+
+### S3 存储审查与搜索审查（DOCUMENTED，未改代码/迁移）
+
+- S3 存储架构审查：新增 `blueprints/20-数据库与存储/17-S3存储架构审查与改进方案.md`，修订 `16`/`07`/`04`/`55` §1C/`15`/`14`/`README`（功能矩阵、逐项差异、上传意图与 GC、待选择登记）；未改代码/迁移、未提交。
+- 维护者授权拍板 **D-60**（`upload_intents` 纳入 P0 baseline，修订 D-48）与 **D-61**（P0 支持 Multipart 上传）；已同步 `04`/`16`/`07`/`14`/`15`/`17`/`55` §1D；仍未改代码/迁移。
+- 搜索文档审查与 SeekStorm 首选候选对齐：**D-62**（SeekStorm 第三方首选候选、PoC 准入、P0/P1 不变），`60` v7.4（通用契约与 Tantivy 适配层分离）、`71`/`72`/`73`/`89`、README/reference 及现行文档；本地 `reference/seacher/SeekStorm` 固定 v5.4.0（ignored）；SeekStorm PoC 未执行、P0/P1 范围未变。
+- 同日补成熟搜索项目对照（Tantivy/Meilisearch/Typesense/Groonga/Manticore/Bleve，本地快照）并写入 `89` §3.6/§3.6.1；维护者拍板 **D-63**（`external` 暂缓启用，维持 `60` S-6/S-12，不另立有界候选合同，不启动 SeekStorm PoC/实现）与 **D-64**（`tokens.jsonl` 不进入正式内容包，只固定 `analyzer_id`/`analyzer_version`/`analyzer_data_version`/`normalizer_version`）；已同步 `60` v7.5/`72` v0.4/`73` v0.8/`71` 头部/`89`/README；未改代码/迁移、未执行 PoC、P0/P1 范围未变。
+
+### 文档修复与协作机制（DOCUMENTED，未改代码/迁移）
+
+- Rust MSRV：`Cargo.toml` `rust-version` 由 1.91 上调至 1.94（保留 SQLx 0.9 与现有 features；`Cargo.lock` 未改动）；README 口径同步。仅字段修改，未执行完整构建/测试，不等同于 PostgreSQL 19 兼容性探针完成。
+- 文档修复（职责边界/复杂度止损/成熟项目调查/参考规则/进度状态/跨 AI 交接）：修改 `AGENTS.md`、`77`、`02`、`79`、`78`、`90`、`README.md`、`PROGRESS.md`、`blueprints/README.md`、`reference/README.md`、`reference/projects/README.md`、`reference/reference-code/README.md`；`55` 增补 D-65/D-66。
+- 验证：`git diff --check` 通过；未执行 Rust 构建/测试；本次所有改动未提交、未推送。
+- 外部讨论稿归档入口：`blueprints/99-归档/2026-12-30-外部讨论稿/`（只读）。
+
+### 协作规则与状态单修复（本轮，文档）
+
+- 拆分职责：`AGENTS.md` 改为简短硬规则入口；`CURRENT.md` 改为当前阶段/任务/状态/决策/验收/阻塞/下一步/以后再说；长历史迁入本文件；`77` 补充三方交接、执行证据字段与进度审查纪律。
+- 验证：`git diff --check` 通过；未提交、未推送；无代码/依赖/迁移变更。
 
 ---
 
@@ -16,6 +69,10 @@
 - 新增 `00/78` 执行权威、根 `AGENTS.md`/`CURRENT.md`；`55` 新增 §1A D-34～D-40；`01/02/16/26` 与索引已同步。
 - 代码状态未变：仍为 SQLite 过渡态，**PG baseline 迁移（`55` §7）仍是 P0 前置**。
 - 已拍板（2026-12-29，`55` D-41~D-50）：① 错误体一次改为 RFC 9457；② Axum 0.7 → 0.8 单独任务升级；③ Windows 客户端 = **Flutter + pdfrx + PDFium 自研**（春节 P0）；④ 春节范围 = **Windows 基础客户端 + 服务端 API P0；服务端不要求网页；Web 可选/最好有（不进 P0 验收，见 D-55）**；⑤ PG 基线改 **PostgreSQL 19**；⑥ P0 baseline 只含 users/documents/progressions/bookmarks/highlights。
+- 同日补充拍板（`55` D-51~D-55）：Argon2id（D-51）；环境变量唯一契约 `YUNGE_*`/`YG_*`（D-52）；单 Cargo 包多 binary `yunge-server`/`yunge` 与 CLI 落位（D-53）；旧 `src/`、`web/` 按 D-54 全部废弃（Greenfield 重建）；春节交付校准为服务端 API 必须、Web 可选（D-55）。
+- 同日历史文档重排：`15/17/03/06/39/47/49/51/38/08/02/09/37/48/19` 等旧正文/示例标历史；旧代码按 `55` D-54 全部废弃、仅作历史记录（`cargo test` 57 项为旧结果）。
+- 上游参考同步：`reference/projects/README.md` §十 新增 8 个固定版本部分同步（pdfrx/zotero-reader/pdfjs/pgroonga/icu4x/drift/kavita-upstream/immich-mobile）；`reference-code` 新增 #36/#37（REFERENCE_ONLY；2026-12-30 已转正为已采纳 D-56/D-57，代码仍未接入）。
+- 后续修订注：上述 `2026-12-29` 记录中的“Axum 0.7 → 0.8 单独任务升级”与“P0 baseline 只含 users/documents/progressions/bookmarks/highlights”已分别由 `55` D-65（新代码直接 0.8、旧代码不升级）与 D-60（baseline 增补 `upload_intents`）更新；原记录保留作历史。
 
 ---
 
@@ -24,7 +81,7 @@
 | 项 | 结论 |
 | :--- | :--- |
 | **主数据库** | **PostgreSQL 19**（SQL 兼容 PG16+ 通用子集，不写版本分支；`55` D-02/D-03/D-46） |
-| **当前代码状态** | ⚠️ **仍为 SQLite 过渡态**（`sqlx` 未切 `postgres` feature，仓储类名仍 `Sqlite*Repo`）；按 `71` S-10 将直接建立全新 PG baseline，**不迁移 SQLite 数据** |
+| **当前代码状态** | ⚠️ **旧代码（已按 `55` D-54 全部废弃）仍为 SQLite 过渡态**（`sqlx` 未切 `postgres` feature，仓储类名仍 `Sqlite*Repo`）；新实现按 `79` 从空白重建，将直接建立全新 PG baseline，**不迁移 SQLite 数据** |
 | **迁移清单** | `blueprints/10-架构/55-全局架构收敛决议.md` §7（P0 001–004；P1 另建内容/搜索表） |
 
 > 新增代码、迁移脚本、查询与测试**一律按 PG 写**，不再新增 SQLite 分支。
@@ -45,7 +102,7 @@
 | **构建** | 只在 CI / 开发机；节点只接收 musl 静态二进制与 `web/dist`（节点上编译必 OOM） |
 | **容器** | 应用节点**不用 Docker**（daemon 常驻 ~100 MB），systemd 直接运行 |
 | **内存护栏** | `MemoryHigh=320M` / `MemoryMax=400M` + 1 GB swap |
-| **搜索节点** | 独立第三台 **1 vCPU / 512 MB**（与 App、PG 分离）；App↔搜索必须 **HTTPS + 证书校验**（`55` D-26） |
+| **搜索（P1/P2）** | 默认 PG `native`、PGroonga 可选；`external`/第三方搜索暂缓（`55` D-62/D-63）；若启用第三方节点为独立 **1 vCPU / 512 MB**（与 App、PG 分离），App↔搜索必须 **HTTPS + 证书校验**（`55` D-26/D-28） |
 
 **尚不符约束、必须收敛的项**（`55` §9.2 / §9.5）：
 
@@ -70,7 +127,9 @@
 
 ---
 
-## ✅ 已完成
+## ✅ 已完成（旧实现历史记录，`55` D-54 已全部废弃）
+
+> 以下均为废弃旧代码的历史实现记录，不代表新基线已交付；新实现重建后按 `78` 状态口径重新登记。
 
 ### 阶段 1 — Hello World
 
@@ -235,7 +294,7 @@
 
 ---
 
-## 📊 统计
+## 📊 统计（旧实现历史统计，非新基线验证）
 
 | 指标 | 数值 |
 |------|------|
@@ -243,6 +302,6 @@
 | 源文件 (TypeScript) | 28 |
 | 依赖 crate (Rust) | 17 |
 | 依赖包 (npm) | 14 |
-| 测试 | 43 passed, 0 failed |
+| 测试 | 旧实现历史记录 43 passed（与 README 27 / 旧 CURRENT 记录 57 不一致；均非新基线验证） |
 | 蓝图文档 | 61（含 1 份架构收敛 ADR、1 份工程标准、1 份搜索契约、1 份搜索实施决议） |
 | 质量工具 | 9（color-eyre / tracing-error / clippy / ESLint / Zod / ErrorBoundary / build.rs 行数检查 / cargo-deny / check-file-size.sh） |

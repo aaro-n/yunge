@@ -1,6 +1,6 @@
 # 云阁 Yunge
 
-> 📚 个人云端书库服务器 — Rust/Axum + React SPA
+> 📚 个人云端书库 — Rust/Axum 服务端 + Flutter 客户端（Windows P0；Web 可选）
 >
 > 希望让阅读中的重点、疑问和感悟能够留下来、同步起来，并在需要时重新找回。
 
@@ -8,7 +8,7 @@
 
 ## 🤖 AI 协作入口（先读这里）
 
-> ⚠️ **Greenfield 声明（`55` D-54）**：仓库当前 `src/` 与 `web/` 为旧实现，已决定全部废弃，**不构成新架构基线**；新实现按 `blueprints/10-架构/79-基座与门禁规范.md` 从空白重建。下文“快速开始 / 项目结构”仅描述旧代码现状，AI 不得基于旧代码继续扩展或兼容。
+> ⚠️ **Greenfield 声明（`55` D-54）**：仓库当前 `src/` 与 `web/` 为旧实现，已决定全部废弃，**不构成新架构基线**；新实现按 `blueprints/10-架构/79-基座与门禁规范.md` 从空白重建。下文“快速开始 / 项目结构”仅描述旧代码现状，AI 不得基于旧代码继续扩展或兼容。当前处于重建前准备期（新 `src/base/` + `src/api/` + `src/features/` 尚未实现，PG baseline 未建立）；实际可用的构建、测试和启动命令以现行实现为准；尚未实现的目标不得写成已交付能力；当前阶段与计划见 `78` 与 `CURRENT.md`。
 
 | 文件 | 作用 |
 | :-- | :-- |
@@ -52,7 +52,7 @@ registry = "sparse+https://mirrors.ustc.edu.cn/crates.io-index/"
 
 ## 快速开始
 
-> ⚠️ 以下命令对应**已废弃的旧实现**，仅保留作历史记录；重建完成后按 `CURRENT.md` 新任务更新。
+> ⚠️ 以下命令对应**已废弃的旧实现**（`55` D-54），仅保留作历史记录；重建完成后按 `CURRENT.md` 新任务更新，当前不要据此验证新功能。
 
 ```bash
 # 1. 配置（首次）
@@ -65,7 +65,7 @@ cd web && npm install && npm run build && cd ..
 cargo run
 
 # 浏览器打开 http://localhost:3000
-# 密码哈希已切 Argon2id：旧 SQLite 种子 demo/demo1234（bcrypt）不再可用，请通过注册接口/页面创建本地账号
+# 旧实现说明：密码哈希已切 Argon2id；旧 SQLite 种子 demo/demo1234（bcrypt）不再适用；新基线不创建种子用户（55 D-48）
 # 生产/目标配置：PG19 baseline 不创建任何演示用户
 ```
 
@@ -89,9 +89,11 @@ cargo run
 
 | 层 | 技术 |
 |----|------|
-| 后端 | Rust 1.91+ / Axum 0.7（目标 0.8，D-42） / SQLx 0.9 / PostgreSQL 19（主库；SQL 兼容 PG16+ 子集；⚠️ 当前代码仍为 SQLite 过渡态，见 `blueprints/10-架构/55-全局架构收敛决议.md`） |
-| 前端 | React 19 / TypeScript 5.7 / Vite 8 / Tailwind CSS 4 |
-| 认证 | JWT HS256 + Argon2id（`55` D-51；默认 `m=19456 KiB, t=2, p=1`；`src/service/auth_service.rs`） |
+| 后端 | Rust 1.94+（最低版本；`Cargo.toml` `rust-version = "1.94"`；SQLx 0.9.0 要求 `rust-version = 1.94.0`；不等同于 PostgreSQL 19 兼容性已完成探针验证）/ SQLx 0.9 / PostgreSQL 19（主库；SQL 兼容 PG16+ 子集，见 `blueprints/10-架构/55-全局架构收敛决议.md`） |
+| Axum（目标 vs 现状） | 目标：新代码直接按 Axum 0.8（`{id}` 语法；`55` D-65 澄清 D-42/D-54，`CURRENT.md` 已拍板）；实际依赖：当前 `Cargo.toml` 仍为 Axum 0.7（旧代码过渡态，不对旧代码做 0.7→0.8 升级）；实际实现：新基线尚未实现 |
+| 当前实现状态 | 旧 `src/`、`web/` 已按 `55` D-54 废弃，仍为 SQLite + Axum 0.7 过渡态；新基线（`79` 单 crate 目录、PG19 baseline）尚未实现 |
+| 客户端 | Windows P0：Flutter + pdfrx + PDFium（`55` D-43；尚未实现）；Web 可选/最好有：React 19 / TypeScript 5.7 / Vite 8 / Tailwind CSS 4（旧 `web/` 已废弃，不列入 P0 验收） |
+| 认证 | JWT HS256（claims `uid`/`sub`/`tv`，`55` D-57）+ Argon2id（`55` D-51；默认 `m=19456 KiB, t=2, p=1`） |
 | 质量 | color-eyre / tracing-error / clippy (deny unwrap) |
 | 版本 | [SemVer 2.0](https://semver.org/lang/zh-CN/) (当前 [0.0.1](CHANGELOG.md) 活跃开发) |
 
@@ -137,14 +139,16 @@ rustup show                # 当前激活状态
 
 ## 开发
 
+> 以下为仓库当前（旧实现）可执行命令；新基线重建后按 `CURRENT.md` / `79` 更新。旧实现测试数量记录已过期且彼此不一致（README 27 / PROGRESS 43 / CURRENT 57，均为旧结果），以实际命令输出为准，不代表新基线已验证。
+
 ```bash
 cargo build          # 编译（build.rs 检查单文件行数：超 400 告警、超 800 失败，D-24）
-cargo test           # 27 个测试
+cargo test           # 旧实现测试；重建后以实际输出为准
 cargo clippy         # 静态检查（0 warning）
 bash scripts/check-file-size.sh  # 免编译快检（与 build.rs 共用同一份阈值）
 cargo run            # 启动服务
 
-# 前端开发（HMR 热更新）
+# 旧前端开发（HMR 热更新；Web 可选，不列入 P0 验收）
 cd web && npm run dev
 ```
 
@@ -157,11 +161,11 @@ cd web && npm run dev
 │   ├── main.rs         # 入口
 │   ├── config/         # 配置加载
 │   ├── domain/         # 领域实体
-│   ├── repository/     # 数据访问 (trait + PostgreSQL)
+│   ├── repository/     # 数据访问（旧 SQLite 过渡态；目标 Pg*Repo，不建通用 trait）
 │   ├── service/        # 业务编排
 │   ├── handler/        # HTTP 处理
 │   ├── middleware/      # JWT 认证中间件
-│   ├── db/migrations/  # SQL 迁移
+│   ├── db/migrations/  # 旧 SQLite 迁移（目标为根 migrations/）
 │   └── util/           # 工具（JWT/错误）
 ├── web/                # React 前端
 ├── blueprints/         # 设计蓝图；架构决议以 55-全局架构收敛决议.md 为准
