@@ -1,7 +1,7 @@
 # Web 前端 MVP 方案 — React + Vite + TypeScript + Tailwind（可选/最好有；不作为春节 P0 验收）
 
-> **更新日期**：2026-12-29（`55` D-44/D-55：服务端不要求网页；Web 为可选/最好有）
-> 🔴 **P0 / P1 边界**：春节 P0 = Windows 基础客户端 + 服务端 API（服务端不要求网页界面）；**不将网页列入验收**；有余力再补齐基础网页或保留现有 `web/`，直接接同一 `/api/v1` + OpenAPI。本文为可选 Web 方案。
+> **更新日期**：2026-12-30（补充 Web 部署策略：一体式优先、分离式预留；`55` D-44/D-55：服务端不要求网页，P0 不要求 Web）
+> 🔴 **P0 / P1 边界**：春节 P0 = Windows 基础客户端 + 服务端 REST API（服务端不要求网页界面）；**P0 不要求实现 Web 网页端，不将网页列入验收**；有余力时再补齐基础网页，直接接同一 `/api/v1` + OpenAPI。本文为可选 Web 方案；未来部署策略见 §9.3。
 >
 > **设计原则**：AI 友好、单人体量、最小依赖、渐进增强。
 
@@ -840,7 +840,7 @@ export function SearchBar() {
 
 ### 9.2 vite.config.ts
 
-> **排雷二十一已确认修复** ✅：Vite proxy 将 `/api`、`/opds`、`/files` 全部代理到 `localhost:8080`，前端页面和 API 请求同源（都在 `5173` 端口），`SameSite=Lax` Cookie 完美生效。
+> **排雷二十一已确认修复** ✅：Vite proxy 将 `/api`、`/opds`、`/files` 全部代理到 `localhost:8080`，前端页面和 API 请求通过代理同源（都在 `5173` 端口）；认证使用 `Authorization: Bearer <jwt>`（`55` D-04、`15` §零），不依赖同源 Cookie。
 
 ```typescript
 import { defineConfig } from 'vite';
@@ -870,8 +870,50 @@ export default defineConfig({
 });
 ```
 
-### 9.3 构建产物部署：ELF 尾部追加 + 启动时解压到磁盘
+### 9.3 部署策略：一体式优先，分离式预留（现行，2026-12-30）
 
+> **状态**：未来 Web 部署口径；春节 P0 不要求实现 Web 网页端，也不要求提供 Web 静态文件服务。当前不实现双部署模式，不增加相关配置、构建流程或部署测试。详细 P0 范围见 `78` §2。
+
+**当前策略：一体式优先。**
+
+未来 Web 实现时，优先支持：
+
+- Axum 提供 `/api/v1`。
+- Axum 同时提供 Web 构建产物 `dist/`。
+- Web 与 API 同地址访问。
+- Web 使用独立的 Vite 构建流程。
+- 不将 Web 构建产物拼接到 Rust ELF 二进制。
+
+**未来可选：前后端分离部署。**
+
+当实际需要时：
+
+- 同一份 Web 构建产物可部署到 Cloudflare Pages、GitHub Pages 或其他静态托管服务。
+- Web 通过配置的 API Base URL 访问 Rust API。
+- 根据实际部署需要补充 CORS 白名单及跨域访问验收。
+- 继续使用现有 JWT Bearer 认证契约。
+
+**明确暂缓：**
+
+- 暂不实现 Pages 自动部署流程。
+- 暂不实现双模式配置开关。
+- 暂不实现专门的跨域部署测试。
+- 暂不要求春节 P0 提供 Web 静态文件服务。
+- 不为未来可能的拆分提前增加抽象层。
+
+**兼容性边界（未来拆分时保留，不代表现在都要实现）：**
+
+- API 路径固定为 `/api/v1`。
+- Web API Base URL 集中配置，不散落硬编码。
+- API 契约以项目现行 OpenAPI 规范为准。
+- 认证继续使用现行 JWT Bearer，不依赖同源 Cookie。
+- Web 独立构建，不与 Rust ELF 二进制捆绑。
+- PDF Range、S3 预签名 URL、CORS 等问题，在真正启用外置 Web 部署时验证。
+
+### 9.4 历史方案：ELF 尾部追加 + 启动时解压到磁盘（已废弃）
+
+> 🗄 **历史方案（已废弃，2026-12-30）**：本节保留用于追溯早期方案，禁止按此实现。现行部署策略见 §9.3：不将 Web 构建产物拼接到 Rust ELF 二进制；春节 P0 不要求 Web 静态文件服务。
+>
 > **设计目标**：一个二进制解决一切——`cargo build --release` 产出包含前端的单文件，`:8080` 端口同时 serve 前端静态文件 + 后端 API。前端文件不占内存，版本永远一致。
 
 **整体流程**：
@@ -1116,7 +1158,7 @@ tower-http = { version = "0.6", features = ["fs"] }
 | `03-技术架构.md` | React Web 客户端层 | 完整技术栈 + 项目结构 |
 | `05-分词搜索方案.md` | 客户端提交原始查询 | 正文搜索按三模式（`55` D-37 / `60` v7.3），实现随契约推进；不要求 SearchBar 分词 |
 | `07-API接口定义.md` | 所有 API 端点 | fetch 封装 + useApi hook |
-| `15-认证与安全.md` | Session + CSRF | authStore + CSRF token 读取 |
+| `15-认证与安全.md` | **JWT Bearer（现行）；API Key 为 P1 后续能力，尚不属于当前 P0 实现要求；Session/CSRF Cookie 为历史方案** | authStore + `Authorization: Bearer`（不依赖同源 Cookie/CSRF token） |
 | `16-S3存储方案.md` | 签名 URL + /files 代理 | ReaderPage 两层渲染 + 302 处理 |
 | `17-缓存与安全策略.md` | CORS 白名单 | Vite proxy 开发配置 |
 
