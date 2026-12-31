@@ -7,6 +7,8 @@
 > - [Kavita](https://github.com/Kareadita/Kavita.git) `AuthKey`（C#）
 > - Calibre-Web 无 API Key 体系（不学）。
 > **更新日期**：2026-07-14
+>
+> **历史/阶段说明（2026-12-31）**：本文为旧版 API Key 设计草案；文中 Session 鉴权、`try_session` 及旧 `src/...` 分层示例均已废弃（`55` D-04/D-45/D-54），不代表现行实现。现行认证以 `15-认证与安全.md`（§零 P0 现行认证契约）与 `55` 为准：春节 P0 使用 JWT Bearer（JWT HS256，按 `uid` 校验 `token_version`/`is_active`）；API Key 属 P1 后续能力（`15` §零：API Key 为 P1，P0 只使用 JWT）。不得按本文 Session 示例实现。
 
 ---
 

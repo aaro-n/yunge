@@ -8,6 +8,14 @@
 > - [koreader/koreader-sync-server](https://github.com/koreader/koreader-sync-server) `syncs_controller.lua` — KOReader 官方 progress.xml 格式（Lua/Pluto 序列化）
 > - [gotson/komga](https://github.com/gotson/komga) `komga/src/main/kotlin/org/gotson/komga/interfaces/api/kosync/` — KOReader Sync 协议参考实现
 > **更新日期**：2026-07-16
+>
+> **审查遗留事项（延期处理）**
+>
+> - **问题：** 本文 §六安全要点与 §九相关文档表仍保留 `Session/Key`、`Session + API Key` 等旧认证表述，容易被误读为现行认证实现要求。
+> - **本次不修复的原因：** 春节开发计划优先保障 P0 核心功能，开发时间有限，本事项暂缓，不纳入春节 P0；本文历史表述保留不改。
+> - **现行认证口径：** 以 `15-认证与安全.md`（§零 P0 现行认证契约）与 `55` D-04 为准：春节 P0 使用 JWT HS256（Bearer），API Key 为 P1 后续能力；旧 Session/`try_session` 路径已废弃，不得按 Session 实现。
+> - **后续处理时机：** 推进到 WebDAV/KOReader 兼容功能的设计与实施阶段时再同步认证表述。
+> - **当前状态：** 后续待办；不代表问题已经解决，也不构成当前 P0 实施要求。
 
 ---
 
