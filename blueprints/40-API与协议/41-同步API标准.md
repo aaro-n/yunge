@@ -7,7 +7,7 @@
 > - **禁止**把 `modified`/ISO8601 时间戳作为同步游标；P1 增量游标只用服务端 `sync_version`（D-49）。
 > - P0 认证：JWT HS256（24h，不建 Redis 黑名单）+ P1 API Key；Session Token/Redis 描述已废弃（D-04）。
 > **核心标准**：**W3C Web Annotation** + **OPDS Progression 草案**。前者定义标注/高亮/书签的数据模型，后者定义阅读进度的交换格式。
-> **辅助实现**：Readium Locator 用于内部位置定位（被 W3C Annotation 的 `target` 和 OPDS Progression 的 `locator` 字段引用），开发者无需直接操作 Locator 结构。
+> **辅助实现**：Readium Locator 用于内部位置定位（被 W3C Annotation 的 `target` 和 OPDS Progression 的 `_yunge.locator` 可选扩展引用），开发者无需直接操作 Locator 结构。
 > **版本**：`v1`（`/api/v1/` 前缀）
 > **✅ 正文搜索接口（P1/P2）**：`POST /api/v1/search` 的检索能力已由 `71` S-A~S-E 定案（实例级三模式 `native`/`pgroonga_full`/`external`，offset/limit 分页）；契约见 `60` v7.5（`external` 按 `55` D-63 暂缓启用）。**搜索不进入春节 P0**（D-44）。
 > **参考基准**：
@@ -17,7 +17,7 @@
 > - [gotson/komga](https://github.com/gotson/komga) `komga/src/main/kotlin/org/gotson/komga/interfaces/api/kosync/` — KOReader Sync 参考实现
 > - [koreader/koreader-sync-server](https://github.com/koreader/koreader-sync-server) `syncs_controller.lua` — KOReader 官方同步协议
 > - [BigBlueHat/annotator-pouchdb](https://github.com/BigBlueHat/annotator-pouchdb) `index.js` — PouchDB 离线标注 + CouchDB 同步模式参考
-> **更新日期**：2026-12-29（增补 P0/P1 边界、RFC 9457、JWT 认证）
+> **更新日期**：2026-12-29（增补 P0/P1 边界、RFC 9457、JWT 认证）；2026-12-31（P2-02：明确 OPDS Progression 对外 JSON 不含顶层 `completed`，完成状态由 `progression` 表达；区分协议字段、输入/输出 DTO 与内部状态）
 
 ---
 
@@ -37,7 +37,7 @@
 │  │                     │    │                             ││
 │  │ • 标注 (Annotation) │    │ • 阅读进度 (Progression)    ││
 │  │ • 高亮 (Highlight)  │    │ • 设备追踪 (Device)         ││
-│  │ • 书签 (Bookmark)   │    │ • 完成状态 (Completed)      ││
+│  │ • 书签 (Bookmark)   │    │ • 完成度 (progression)      ││
 │  │ • 笔记 (Note)       │    │                             ││
 │  │                     │    │                             ││
 │  │ GET/POST /sync/     │    │ PUT/GET /progression/       ││
@@ -71,7 +71,7 @@
 | 标准 | 负责什么 | 为什么不直接用 Readium Locator 替代 |
 |------|---------|----------------------------------|
 | **W3C Web Annotation** | 标注/高亮/书签/笔记的**完整数据模型** | Locator 只是位置，Annotation 还包含 body（笔记）、motivation（动机）、creator（作者）等 |
-| **OPDS Progression** | 阅读进度的**交换格式** | Locator 无设备追踪、无 modified 时间戳、无完成状态，不适合同步协议 |
+| **OPDS Progression** | 阅读进度的**交换格式** | Locator 无设备追踪、无 modified 时间戳，完成状态也需通过 OPDS Progression 的 progression 表达，不适合同步协议 |
 | **Readium Locator** | **位置定位的通用语言** | 被 W3C Annotation 和 OPDS Progression 内部引用，开发者通常不直接操作 |
 
 ### 1.2 与主流方案的对比
@@ -223,6 +223,12 @@
 | `progression` | ✅ | 整书进度 0.0 ~ 1.0 |
 | `references` | 🟡 | 精确位置引用数组（URI 片段或页码） |
 
+> 🔴 **`completed` 与 DTO 边界（2026-12-31，P2-02 维护者决定）**：
+> - **OPDS 对外协议字段**：仅 `title / modified / device / progression / references` 这 5 个顶层字段；**对外 JSON 不得包含顶层 `completed`**，不新增非标准顶层字段。
+> - **完成状态**：通过 `progression` 表达（调用方据 `progression` 判断），`completed` 不是草案字段，也不是本服务对外字段。
+> - **输入 DTO / 输出 DTO**：PUT 请求体与 GET 响应字段不同才拆分——PUT 无 `title`/`modified`（服务端维护），可带 `_yunge` 可选扩展；GET 按标准 5 字段输出（见 §8 的 DTO 示例）。只有在字段或校验规则实际不同时才拆分；若字段与校验一致则复用同一 DTO，不为抽象而额外增加结构体。
+> - **内部业务状态**：内部如需独立完成状态（如数据库 `progressions.completed` / 内部 `ProgressionRow.completed`）或内部 Locator，属于内部状态，不属于对外协议字段，不得通过普通 Serde 序列化带入对外 JSON（序列化验收见 §8）。
+
 **进度同步请求体**（PUT `/api/v1/progression/{doc_id}`；本文档统一用 OpenAPI 风格
 `{param}` 描述路径，Rust 侧 Axum 0.7 代码必须写成 `:doc_id`）：
 
@@ -256,7 +262,7 @@
 
 **规范**：https://readium.org/architecture/models/locators/
 
-> **定位**：Locator 是**底层位置语言**，被 W3C Web Annotation 的 `target.selector` 和 OPDS Progression 的 `locator` 字段引用。
+> **定位**：Locator 是**底层位置语言**，被 W3C Web Annotation 的 `target.selector` 和 OPDS Progression 的 `_yunge.locator` 可选扩展引用。
 >
 > **开发者通常不需要直接构造 Locator**——W3C Annotation 的 `FragmentSelector` 或 OPDS Progression 的 `references` 已足够表达位置。Locator 在服务端内部用于标准化存储和跨格式转换。
 
@@ -442,8 +448,7 @@ GET /api/v1/progression/{document_id}?device_id={device_id}
 }
 ```
 
-**GET 响应**（严格遵循标准 5 字段；`completed` 不是草案字段，需靠
-`progression >= 0.99` 或 `references` 推断，不得作为顶层输出）：
+**GET 响应**（严格遵循标准 5 字段；完成状态通过 `progression` 表达（例如调用方按 `progression >= 0.99` 判断）；`completed` 不是草案字段，也不是本服务对外字段，不得作为顶层输出）：
 
 ```json
 {
@@ -785,14 +790,14 @@ pub trait SyncService: Send + Sync {
         device_id: Option<&str>,
     ) -> Result<Option<OpdsProgression>, AppError>;
 
-    /// 更新阅读进度
+    /// 更新阅读进度（输入 DTO：PUT 请求体不含 title/modified/顶层 completed）
     ///
     /// 按 LWW 规则合并，同设备直接覆盖，跨设备比较 modified 时间戳。
     async fn put_progression(
         &self,
         user_id: i32,
         document_id: i32,
-        progression: OpdsProgression,
+        progression: OpdsProgressionInput,
     ) -> Result<(), AppError>;
 
     /// 获取某文档的所有设备进度列表
@@ -840,36 +845,59 @@ pub enum RejectionReason {
     PermissionDenied,     // 无权限修改此标注
 }
 
-/// OPDS Progression 格式（阅读进度）
+/// OPDS Progression 对外输出 DTO（GET 响应；严格 5 个协议字段）
 ///
 /// 参考：OPDS Progression 草案 https://drafts.opds.io/opds-progression-1.0
+/// 协议字段：`title?` / `modified` / `device` / `progression` / `references`。
+/// `completed` 不是协议字段：不得出现在顶层输出；完成状态由 `progression` 表达。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OpdsProgression {
-    /// 当前章节标题
+    /// 当前章节标题（可选）
     #[serde(skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
 
-    /// 修改时间（LWW 冲突依据）
+    /// 修改时间（LWW 冲突依据；服务端维护）
     pub modified: DateTime<Utc>,
 
+    /// 设备信息
+    pub device: DeviceInfo,
+
+    /// 整书进度 0.0 ~ 1.0（完成状态由该字段表达）
+    pub progression: f64,
+
+    /// 精确位置引用（URI 片段列表）
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub references: Vec<String>,
+}
+
+/// OPDS Progression 输入 DTO（PUT 请求体）
+///
+/// 与输出 DTO 字段不同才拆分：PUT 无 `title`/`modified`（服务端维护），
+/// 允许 `_yunge` 可选扩展；不要求顶层 `completed`，不得依赖非标准顶层字段。
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpdsProgressionInput {
     /// 设备信息
     pub device: DeviceInfo,
 
     /// 整书进度 0.0 ~ 1.0
     pub progression: f64,
 
-    /// Readium Locator（精确位置）
-    pub locator: Locator,
-
-    /// 完成状态
-    #[serde(default)]
-    pub completed: bool,
-
     /// 精确位置引用（URI 片段列表）
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(default)]
     pub references: Vec<String>,
+
+    /// 可选扩展（如内部 Locator）；标准客户端可忽略
+    #[serde(default, rename = "_yunge")]
+    pub yunge: Option<serde_json::Value>,
 }
+
+/// 内部业务状态（不进入对外协议 JSON）
+///
+/// 数据库 `progressions.completed` / 内部 `ProgressionRow.completed`（`20` §4.2）
+/// 及内部 Locator 属于内部状态：如保留 `completed`，只能用于内部判断/存储，
+/// 不得通过 Serde 序列化到 `OpdsProgression` 输出 JSON（不得出现顶层 `completed`）。
 
 /// 设备信息
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -882,6 +910,12 @@ pub struct DeviceInfo {
     pub name: Option<String>,
 }
 ```
+
+**序列化验收要求（2026-12-31，P2-02）**：
+- 对外输出 JSON 顶层**不得包含 `completed`**（包括普通 Serde 序列化/`serde_json::to_value` 路径）；输出 DTO 不得持有会意外序列化的 `completed` 字段。
+- 合法的协议字段（`progression`，以及 `modified`/`device`/`references`/可选 `title`）必须正常输出；验收须覆盖协议字段存在性与字段类型。
+- 内部业务状态（如 `progressions.completed`、`ProgressionRow.completed`、内部 Locator）与对外 DTO 分离；内部完成状态变化不得影响协议序列化结果或引入顶层 `completed`。
+- 输入 DTO 仅按协议/扩展字段处理；内部状态不改变输入校验规则，不要求顶层 `completed`。
 
 ### 8.1 trait 实现要点
 
