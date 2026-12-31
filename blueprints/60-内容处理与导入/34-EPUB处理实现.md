@@ -3,7 +3,7 @@
 > 🔴 **2026-12-29 口径修正（`55` D-27/D-32/D-44/D-50）**：**P0 只上传原始 PDF（不解析）**；EPUB 章节解析与提取属于 **P1 客户端 CLI（`yunge pack`）**，服务端仍不解析原文件。P0 原始 PDF 上传不受 `cli_package_required` 阻断（见 `16` S-4）；该错误仅用于 P1/P2 内容包导入链路。
 >
 > **定位**：本文 = **客户端 CLI（`yunge`）的 EPUB 处理**：章节解析 + 原文提取 + 页级定位，不渲染、不生成 CFI 给阅读器；服务端不解析原 EPUB。
-> **搜索决策（`55` D-37/D-62 / `60` v7.4）**：正文和章节资源定位保存在 PG。实例级三模式 `native`（默认）/ `pgroonga_full`（用户自装 PGroonga 可选）/ `external`（第三方首选候选 SeekStorm，待 PoC；Tantivy/Groonga 历史/备选）。PG 保持 metadata、ACL 与活动版本权威；正文搜索实现随 `60` 契约推进，MVP 不承诺离线正文搜索。
+> **搜索决策（`55` D-37/D-62/D-63 / `60` v7.5）**：正文和章节资源定位保存在 PG。实例级三模式 `native`（默认）/ `pgroonga_full`（用户自装 PGroonga 可选）/ `external`（第三方首选候选 SeekStorm，按 D-63 暂缓启用；Tantivy/Groonga 历史/备选）。PG 保持 metadata、ACL 与活动版本权威；正文搜索实现随 `60` 契约推进，MVP 不承诺离线正文搜索。
 > **内存预算**：≤ 30MB（比 PDF 文本提取更轻）
 > **参考基准**：
 > - [gotson/komga](https://github.com/gotson/komga) `komga/src/main/kotlin/org/gotson/komga/domain/model/Book.kt` — EPUB 章节切分 + 元数据提取（Kotlin）
@@ -30,13 +30,13 @@
 | 归一化 + chunk + 语言检测，生成内容包（D-33） | CLI 自身模块 | 待压测 |
 | 上传内容包 → S3 暂存/校验 → PG 投影 | 上传协议（`07`/`72`） | — |
 
-EPUB parser 只产出原文和定位，不生成 tokens（搜索侧按 `60` v7.4 三模式执行：`native` 默认 / `pgroonga_full` 可选 / `external` 第三方首选 SeekStorm，需 PoC 准入；Tantivy/Groonga 历史/备选）。
+EPUB parser 只产出原文和定位，不生成 tokens（搜索侧按 `60` v7.5 三模式执行：`native` 默认 / `pgroonga_full` 可选 / `external` 第三方首选 SeekStorm，按 D-63 暂缓启用；Tantivy/Groonga 历史/备选）。
 
 ### 服务端做（只校验与导入）
 
 | 操作 | 说明 |
 |------|------|
-| 校验内容包 manifest/checksum/chunk 不变量 | `55` D-33 / `72` v0.2 |
+| 校验内容包 manifest/checksum/chunk 不变量 | `55` D-33 / `72` v0.4 |
 | 物化 PG `document_chunks` 投影、绑定 package ref、切换 `active_content_version` | `55` D-33 |
 | 未处理原文件 | **P0 允许原始 PDF 上传并存储；P1 若需搜索则由 `yunge pack` 生成内容包，服务端仍不解析** |
 
@@ -543,7 +543,7 @@ pub fn calculate_positions(chapters: &[EpubChapter]) -> Vec<WebPubPosition> {
 
 ### 4.8 整合到 Service
 
-> **2026-12-29 口径**：以下 `process_epub_upload` 服务端整合代码为历史草图，**已废止**。按 `55` D-27/D-32，提取与归一化在 `yunge` 完成，服务端整合路径改为「校验内容包 → 物化 `document_chunks` 投影 → 绑定 package ref / 切换 `active_content_version`」（见 `72` v0.2）。此段保留仅为演进对照，不代表现行实现。
+> **2026-12-29 口径**：以下 `process_epub_upload` 服务端整合代码为历史草图，**已废止**。按 `55` D-27/D-32，提取与归一化在 `yunge` 完成，服务端整合路径改为「校验内容包 → 物化 `document_chunks` 投影 → 绑定 package ref / 切换 `active_content_version`」（历史引用：`72` 当时为 v0.2；现行内容包格式以 `72` v0.4 为准）。此段保留仅为演进对照，不代表现行实现。
 
 ```rust
 // src/service/document_service.rs (续)
