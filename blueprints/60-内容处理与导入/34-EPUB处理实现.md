@@ -74,7 +74,8 @@ quick-xml = "0.36"     # XML 解析（提取 metadata）
 # 图像处理（封面）
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 
-# Tantivy 内置 n-gram tokenizer 按 60 在搜索服务侧运行；
+# 搜索侧 tokenizer 按 `60` v7.5 当前契约与所选后端处理（native 默认 / pgroonga_full 可选 /
+# external 第三方首选 SeekStorm 按 D-63 暂缓；Tantivy 为历史/备选，不是当前默认）；
 # EPUB parser 只产出原文和章节资源定位，不生成在线 tokens。
 ```
 

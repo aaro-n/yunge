@@ -17,7 +17,7 @@
 > - [gotson/komga](https://github.com/gotson/komga) `komga/src/main/kotlin/org/gotson/komga/interfaces/api/kosync/` — KOReader Sync 参考实现
 > - [koreader/koreader-sync-server](https://github.com/koreader/koreader-sync-server) `syncs_controller.lua` — KOReader 官方同步协议
 > - [BigBlueHat/annotator-pouchdb](https://github.com/BigBlueHat/annotator-pouchdb) `index.js` — PouchDB 离线标注 + CouchDB 同步模式参考
-> **更新日期**：2026-12-29（增补 P0/P1 边界、RFC 9457、JWT 认证）；2026-12-31（P2-02：明确 OPDS Progression 对外 JSON 不含顶层 `completed`，完成状态由 `progression` 表达；区分协议字段、输入/输出 DTO 与内部状态）
+> **更新日期**：2026-12-29（增补 P0/P1 边界、RFC 9457、JWT 认证）；2026-12-31（P2-02：明确 OPDS Progression 对外 JSON 不含顶层 `completed`，完成状态由 `progression` 表达；区分协议字段、输入/输出 DTO 与内部状态；B2：按 OPDS Progression 1.0 明确 `device.id` 必填 URI、`device.name` 必填、`progression` 范围 0–1）
 
 ---
 
@@ -201,7 +201,7 @@
   "title": "第 3 章 - 程序的机器级表示",
   "modified": "2026-07-14T12:00:00Z",
   "device": {
-    "id": "urn:uuid:device-pixel8-abc123",
+    "id": "urn:uuid:550e8400-e29b-41d4-a716-446655440000",
     "name": "Pixel 8"
   },
   "progression": 0.345,
@@ -218,10 +218,12 @@
 |------|:---:|------|
 | `title` | 🟡 | 当前阅读位置的章节标题（用于上下文显示） |
 | `modified` | ✅ | ISO 8601 修改时间（**LWW 冲突依据**） |
-| `device.id` | ✅ | 设备唯一标识（URI 格式，如 `urn:uuid:...`） |
-| `device.name` | 🟡 | 人类可读设备名 |
-| `progression` | ✅ | 整书进度 0.0 ~ 1.0 |
+| `device.id` | ✅ | 必填；设备唯一标识，必须是合法 URI（如 `urn:uuid:...` 或 `https://...`） |
+| `device.name` | ✅ | 必填；人类可读设备名（String，不可省略/为 null） |
+| `progression` | ✅ | 必填；整书进度 0.0 ~ 1.0（0–1 范围校验，越界拒绝） |
 | `references` | 🟡 | 精确位置引用数组（URI 片段或页码） |
+
+> 🔴 **标准字段校验（OPDS Progression 1.0）**：`device.id` 必填且必须通过 URI 校验；`device.name` 必填字符串；`progression` 必填且必须在 0.0–1.0（含边界 0 和 1）范围内，非数值/越界/缺失须显式拒绝；`modified` 必填 ISO 8601；`title`、`references` 可选。校验不得静默截断、补默认值或忽略非法字段；`_yunge` 仅为私有可选扩展，不改变标准字段的必填性与校验规则；相关 DTO/验收见 §8。
 
 > 🔴 **`completed` 与 DTO 边界（2026-12-31，P2-02 维护者决定）**：
 > - **OPDS 对外协议字段**：仅 `title / modified / device / progression / references` 这 5 个顶层字段；**对外 JSON 不得包含顶层 `completed`**，不新增非标准顶层字段。
@@ -237,7 +239,7 @@
   "progression": 0.345,
   "references": ["chapter3.xhtml#section2"],
   "device": {
-    "id": "urn:uuid:device-pixel8-abc123",
+    "id": "urn:uuid:550e8400-e29b-41d4-a716-446655440000",
     "name": "Pixel 8"
   },
   "_yunge": {
@@ -431,7 +433,7 @@ GET /api/v1/progression/{document_id}?device_id={device_id}
   "progression": 0.345,
   "references": ["chapter3.xhtml#section2"],
   "device": {
-    "id": "urn:uuid:device-pixel8-abc123",
+    "id": "urn:uuid:550e8400-e29b-41d4-a716-446655440000",
     "name": "Pixel 8"
   },
   "_yunge": {
@@ -455,7 +457,7 @@ GET /api/v1/progression/{document_id}?device_id={device_id}
   "progression": 0.345,
   "references": ["chapter3.xhtml#section2"],
   "device": {
-    "id": "urn:uuid:device-pixel8-abc123",
+    "id": "urn:uuid:550e8400-e29b-41d4-a716-446655440000",
     "name": "Pixel 8"
   },
   "modified": "2026-07-14T12:00:00Z"
@@ -863,7 +865,7 @@ pub struct OpdsProgression {
     /// 设备信息
     pub device: DeviceInfo,
 
-    /// 整书进度 0.0 ~ 1.0（完成状态由该字段表达）
+    /// 整书进度 0.0 ~ 1.0（必填；范围 0.0–1.0，越界拒绝；完成状态由该字段表达）
     pub progression: f64,
 
     /// 精确位置引用（URI 片段列表）
@@ -881,7 +883,7 @@ pub struct OpdsProgressionInput {
     /// 设备信息
     pub device: DeviceInfo,
 
-    /// 整书进度 0.0 ~ 1.0
+    /// 整书进度 0.0 ~ 1.0（必填；范围 0.0–1.0，越界拒绝）
     pub progression: f64,
 
     /// 精确位置引用（URI 片段列表）
@@ -899,15 +901,14 @@ pub struct OpdsProgressionInput {
 /// 及内部 Locator 属于内部状态：如保留 `completed`，只能用于内部判断/存储，
 /// 不得通过 Serde 序列化到 `OpdsProgression` 输出 JSON（不得出现顶层 `completed`）。
 
-/// 设备信息
+/// 设备信息（OPDS Progression 1.0 Device Object：id 与 name 均必填）
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DeviceInfo {
-    /// 设备唯一标识
+    /// 设备唯一标识（必填；必须是合法 URI，如 urn:uuid:... 或 https://...）
     pub id: String,
-    /// 人类可读设备名
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub name: Option<String>,
+    /// 人类可读设备名（必填；String，不可省略/为 null）
+    pub name: String,
 }
 ```
 
@@ -916,6 +917,13 @@ pub struct DeviceInfo {
 - 合法的协议字段（`progression`，以及 `modified`/`device`/`references`/可选 `title`）必须正常输出；验收须覆盖协议字段存在性与字段类型。
 - 内部业务状态（如 `progressions.completed`、`ProgressionRow.completed`、内部 Locator）与对外 DTO 分离；内部完成状态变化不得影响协议序列化结果或引入顶层 `completed`。
 - 输入 DTO 仅按协议/扩展字段处理；内部状态不改变输入校验规则，不要求顶层 `completed`。
+
+**字段校验验收要求（2026-12-31，B2 / OPDS Progression 1.0）**：
+- `device.id`：必填且为合法 URI；缺失、非法 URI 拒绝（输出与输入一致）。
+- `device.name`：必填字符串；缺失/null 拒绝，不得作为可选字段或静默省略。
+- `progression`：必填数值，合法范围 0.0–1.0（含 0 和 1）；越界、NaN/非数值拒绝。
+- `modified` 必填 ISO 8601；`title`、`references` 可选；`_yunge` 仅为私有可选扩展，不改变上述标准字段校验。
+- 标准字段与 `_yunge` 分开描述/验证，不把私有扩展当成标准字段，也不因扩展存在而放宽标准字段要求。
 
 ### 8.1 trait 实现要点
 
