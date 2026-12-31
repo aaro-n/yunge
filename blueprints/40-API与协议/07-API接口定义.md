@@ -1,7 +1,7 @@
 # API接口定义 — OPDS 主干 + 自定义扩展
 
-> **更新日期**：2026-12-30（P0/P1 分层；JWT + `token_version`；RFC 9457；高亮 `rects[]`；2026-12-31 补全 §6 Multipart 完成核对与 abort 清理语义；2026-12-31 标注条件请求/缓存头为未来/P1–P2 设计；2026-12-31 标注 `cleanup_pending` 为预留状态）
-> 🔴 **条件请求/缓存头阶段口径（2026-12-31）**：本文 ETag、Cache-Control、If-None-Match、If-Match、304、412 等均为**未来/P1–P2 设计**；当前 P0 不要求默认启用（`78` §4B、`24` §二-A、`55` D-04/D-23），不新增依赖。
+> **更新日期**：2026-12-30（P0/P1 分层；JWT + `token_version`；RFC 9457；高亮 `rects[]`；2026-12-31 补全 §6 Multipart 完成核对与 abort 清理语义；2026-12-31 标注条件请求/缓存头为未来/P1–P2 设计；2026-12-31 标注 `cleanup_pending` 为预留状态；2026-12-31 区分文件访问 `Cache-Control: private, no-store` 现行安全要求与未来条件请求/缓存设计，并从当前扫描集合移除预留状态 `cleanup_pending`）
+> 🔴 **条件请求/缓存头阶段口径（2026-12-31）**：当前 P0 的**安全要求**是文件访问响应（如 `GET /api/v1/documents/{id}/file`、`GET /api/v1/files/{*s3_key}`，见 §6.1、`15`）使用 `Cache-Control: private, no-store`，必须保留。本文 ETag、If-None-Match、If-Match、304、412 及其他缓存策略（如 `max-age`、`public` 缓存）均为**未来/P1–P2 设计**；当前 P0 不要求默认启用（`78` §4B、`24` §二-A、`55` D-04/D-23），不新增依赖。
 > 🔴 **P0 / P1 边界（`55` D-44/D-48/D-50）**：P0 使用 `78` §2 最小 REST API（认证/书库/原始 PDF 上传/进度/书签/高亮 `rects[]`）；OPDS/KOReader/Kobo/WebDAV、W3C 完整标注、搜索、内容包同步均为 **P1/P2**，不进入春节验收。
 > **认证**：JWT HS256（24h，claims `uid/sub/tv`）+ 每次认证按 `uid` 查 `users.token_version/is_active`（`55` D-04；2026-12-30 拍板）；P1 API Key；错误体统一 RFC 9457（`43`）。
 > **交互式文档**：本文档描述的所有 API 均通过 `utoipa` 自动生成 OpenAPI 规范，并提供 Swagger UI。详见 `46-OpenAPI规范生成.md`。
@@ -32,11 +32,11 @@
 | **认证** | Bearer JWT（HS256）+ P1 API Key（详见 `15-认证与安全.md`） |
 | **内容协商** | OPDS 路由通过 `Accept` 头区分 Atom XML / JSON-LD |
 | **版本** | `/opds/` 无版本号（协议自带版本），`/api/v1/` 带版本 |
-| **条件请求**（未来/P1–P2 设计；当前 P0 不要求默认启用） | 未来启用时：GET API 返回 `ETag` + `Cache-Control`，PUT/PATCH 支持 `If-Match` 乐观锁（见下方「HTTP 缓存标记」；`78` §4B、`24` §二-A） |
+| **条件请求**（未来/P1–P2 设计；当前 P0 不要求默认启用） | 未来启用时：GET API 返回 `ETag` + 条件/缓存响应头（文件访问现行安全响应头 `private, no-store` 除外，见下方「HTTP 缓存标记」），PUT/PATCH 支持 `If-Match` 乐观锁（`78` §4B、`24` §二-A） |
 
-### HTTP 缓存标记（未来/P1–P2 设计；当前 P0 不要求默认启用）
+### HTTP 缓存标记（条件请求/缓存策略为未来/P1–P2 设计；当前 P0 仅文件访问安全响应头 `private, no-store` 必须保留）
 
-> **阶段说明（2026-12-31）**：以下 ETag / Cache-Control / If-None-Match / If-Match / 304 / 412 为未来启用条件请求时的设计要求，当前 P0 不要求默认启用（`78` §4B、`24` §二-A；`55` D-04/D-23）。未来具体启用项与时间由维护者另行决定。
+> **阶段说明（2026-12-31）**：以下 ETag / If-None-Match / If-Match / 304 / 412 及表内其他缓存策略（如 `private, max-age=60`、`public, max-age=300`）为未来启用条件请求/缓存时的设计要求，当前 P0 不要求默认启用（`78` §4B、`24` §二-A；`55` D-04/D-23）。当前 P0 仍必须保留文件访问响应（如 `GET /api/v1/files/{*s3_key}`、`GET /api/v1/documents/{id}/file`）的 `Cache-Control: private, no-store` 安全要求（`15`、§6.1 现行口径），不得因本段未来口径而移除。未来具体启用项与时间由维护者另行决定。
 > 详细讨论与设计决策见 `24-同步策略对齐.md` §二-A。
 
 **ETag 用于 GET**（内容没变时省带宽）：
@@ -48,7 +48,7 @@
 | `GET /sync/annotations` | `MAX(annotations.modified_iso)` | `private, no-cache` |
 | `GET /documents` | `MAX(documents.updated_at)` | `private, max-age=60` |
 | `GET /opds/catalog` | `MAX(documents.updated_at)` | `public, max-age=300` |
-| `GET /api/v1/files/{*s3_key}` | — | `private, no-store`（302 本身不缓存；目标为短期预签名 URL） |
+| `GET /api/v1/files/{*s3_key}` | — | `private, no-store`（**现行安全要求，必须保留**；302 本身不缓存；目标为短期预签名 URL） |
 
 **If-Match 用于 PUT/PATCH**（防并发覆盖）：
 
@@ -449,7 +449,7 @@ PUT  /api/v1/admin/search/config
 ## 🔄 4. 阅读进度同步（OPDS Progression 草案格式）
 
 > 格式依据：`opds-community/drafts` 的 `opds-progression-1.0.md`
-> **为什么不用 Locator 做进度同步？** Progression 比 Locator 更简单（只有 4 个核心字段），内置 device 追踪和 modified 时间戳，专为"读到哪了"设计。
+> **为什么不用 Locator 做进度同步？** Progression 比 Locator 更简单（标准 5 个顶层字段：`title`/`modified`/`device`/`progression`/`references`），内置 device 追踪和 modified 时间戳，专为"读到哪了"设计。
 
 ### 4.1 获取进度
 
@@ -476,10 +476,13 @@ PUT  /api/v1/admin/search/config
 **字段说明（PDF 适配）**：
 | 字段 | 含义 | 示例 |
 |------|------|------|
-| `progression` | 全书进度 0.0 ~ 1.0 | `0.057` (= 第42页 / 737页) |
-| `references` | 媒体片段 URI 数组 | `["#page=42"]` |
-| `device.id` | 设备唯一 ID（UUID） | 多端同步时区分"iPad读到哪 vs 手机读到哪" |
-| `modified` | 最后更新时间 | 用于冲突解决（两台设备同时更新，以新的为准） |
+| `progression` | 必填；全书进度 0.0 ~ 1.0（0–1 范围校验，越界拒绝） | `0.057` (= 第42页 / 737页) |
+| `references` | 媒体片段 URI 数组（可选） | `["#page=42"]` |
+| `device.id` | 必填；设备唯一标识，必须是合法 URI（如 `urn:uuid:...`） | 多端同步时区分"iPad读到哪 vs 手机读到哪" |
+| `device.name` | 必填；人类可读设备名（String，不可省略/为 null） | `"PDF Manager Web"` |
+| `modified` | 必填；最后更新时间（ISO 8601） | 用于冲突解决（两台设备同时更新，以新的为准） |
+
+> **标准字段校验（OPDS Progression 1.0，2026-12-31，B2 同步）**：`device.id` 必填且通过 URI 校验；`device.name` 必填字符串；`progression` 必填且范围为 0.0–1.0（含边界），非法值显式拒绝；`modified` 必填 ISO 8601；`title`/`references` 可选；对外 JSON 不含顶层 `completed`（完成状态由 `progression` 表达）；详细 DTO/验收见 `41` §2.2/§8。
 
 ### 4.2 更新进度
 
@@ -742,13 +745,13 @@ Flutter 客户端可创建全类型。Web 端可创建文本型标注，图形�
 | `POST /api/v1/documents/uploads/{upload_id}/parts` | Multipart 模式：申请指定分片的预签名 URL | 仅 owner 且状态 `uploading`；请求 `{ part_numbers: [..] }`；返回 `{ parts: [{ part_number, url, required_headers, expires_at }] }`；分片号范围由服务端按声明大小/`part_size` 校验，单分片单 URL 短期，URL 绑定该 `upload_id` 与对象 Key |
 | `PUT <part_url>` | Multipart 模式：CLI 直传单个分片 | 序列化分片 ETag 由客户端保存；失败可重试；不经过应用节点 |
 | `POST /api/v1/documents/uploads/{upload_id}/complete` | 幂等触发完成/校验/归档 | 单次模式空 body；Multipart 模式提交 `{ parts: [{ part_number, etag }] }`；服务端先分页读取 `ListParts` 并核对分片清单（编号、ETag、分片大小、清单完整性，见下节），一致才 `CompleteMultipartUpload`，再走 `16` S-4 归档/校验；返回 `{ upload_id, status, document_id? }`；重复调用返回同一最终状态 |
-| `POST /api/v1/documents/uploads/{upload_id}/abort` | 取消上传（幂等） | 仅 owner；业务终态置 `aborted`（幂等，重复调用返回同一终态）；尽力调用 `AbortMultipartUpload` 并清理 `inbox/` 临时对象；清理失败不改变业务终态、不得伪报清理完成，必须把失败持久化到 `upload_intents`（`error_code`/`updated_at`，保留行与 `s3_upload_id`/`drop_id`），由后台任务扫描非终态、`cleanup_pending` 与所有 `aborted`/`failed`/`expired` 等终态行（无专用清理标记时逐行按 `s3_upload_id`/`drop_id` 对账，不依赖 `error_code` 筛选）并重试（清理确认以对账为准：`inbox/` 用 `HeadObject`/`ListObjectsV2`；已知 `s3_upload_id` 的 MPU 必须先尝试调用 `AbortMultipartUpload`（不得因 `ListParts` 初始为空而跳过 Abort），Abort 后分页调用 `ListParts`：仍有分片则再次 `AbortMultipartUpload` 并重新分页 `ListParts`，直到分片列表为空（满足分片清理确认要求）；`AbortMultipartUpload`/`ListParts` 返回 `NoSuchUpload` 不得直接判定整个清理完成：须核对 `inbox/` 对象并按需清理，同时以 `inbox/{drop_id}/original.pdf` 为 Prefix 分页查询 `ListMultipartUploads`（每页最多 1,000 条；若 `IsTruncated` 为真，使用返回的 `NextKeyMarker`/`NextUploadIdMarker` 继续查询直到全部页读取完成），并对每条返回记录比较其 `Key` 是否与 `inbox/{drop_id}/original.pdf` 完全相等，只对 Key 完全匹配的未完成 MPU 以实际 UploadId 执行 `AbortMultipartUpload` 并用分页 `ListParts` 确认分片清理（不得把仅 Prefix 匹配的其他对象当成目标 MPU）；只有对象与相关 MPU 均完成清理确认后，才进入行删除判断，查询失败或无法确认时保留行等待后续重试；`ListMultipartUploads`（分页）只用于发现/核对未完成 MPU，不能替代已知 UploadId 的 Abort + `ListParts` 清理确认；不能用 `HeadObject` 确认 MPU；`error_code` 不假定区分上传失败与清理失败；S3 不可用或无法确认时保留行等待后续重试（不得删行）；`16` S-4、`04` §2.1.1/§2.1.5、`03` 故障矩阵） |
+| `POST /api/v1/documents/uploads/{upload_id}/abort` | 取消上传（幂等） | 仅 owner；业务终态置 `aborted`（幂等，重复调用返回同一终态）；尽力调用 `AbortMultipartUpload` 并清理 `inbox/` 临时对象；清理失败不改变业务终态、不得伪报清理完成，必须把失败持久化到 `upload_intents`（`error_code`/`updated_at`，保留行与 `s3_upload_id`/`drop_id`），由后台任务扫描非终态与所有 `aborted`/`failed`/`expired` 等终态行（`cleanup_pending` 为预留状态，不纳入当前扫描集合）（无专用清理标记时逐行按 `s3_upload_id`/`drop_id` 对账，不依赖 `error_code` 筛选）并重试（清理确认以对账为准：`inbox/` 用 `HeadObject`/`ListObjectsV2`；已知 `s3_upload_id` 的 MPU 必须先尝试调用 `AbortMultipartUpload`（不得因 `ListParts` 初始为空而跳过 Abort），Abort 后分页调用 `ListParts`：仍有分片则再次 `AbortMultipartUpload` 并重新分页 `ListParts`，直到分片列表为空（满足分片清理确认要求）；`AbortMultipartUpload`/`ListParts` 返回 `NoSuchUpload` 不得直接判定整个清理完成：须核对 `inbox/` 对象并按需清理，同时以 `inbox/{drop_id}/original.pdf` 为 Prefix 分页查询 `ListMultipartUploads`（每页最多 1,000 条；若 `IsTruncated` 为真，使用返回的 `NextKeyMarker`/`NextUploadIdMarker` 继续查询直到全部页读取完成），并对每条返回记录比较其 `Key` 是否与 `inbox/{drop_id}/original.pdf` 完全相等，只对 Key 完全匹配的未完成 MPU 以实际 UploadId 执行 `AbortMultipartUpload` 并用分页 `ListParts` 确认分片清理（不得把仅 Prefix 匹配的其他对象当成目标 MPU）；只有对象与相关 MPU 均完成清理确认后，才进入行删除判断，查询失败或无法确认时保留行等待后续重试；`ListMultipartUploads`（分页）只用于发现/核对未完成 MPU，不能替代已知 UploadId 的 Abort + `ListParts` 清理确认；不能用 `HeadObject` 确认 MPU；`error_code` 不假定区分上传失败与清理失败；S3 不可用或无法确认时保留行等待后续重试（不得删行）；`16` S-4、`04` §2.1.1/§2.1.5、`03` 故障矩阵） |
 | `GET /api/v1/documents/uploads/{upload_id}` | 查询上传/归档状态 | 仅 owner；返回 `{ upload_id, status, upload_mode, part_size?, document_id?, expires_at }`；当前对外可返回状态 `created/uploading/uploaded/verifying/archiving/ready/expired/failed/aborted`；`cleanup_pending` 暂定为预留状态（2026-12-31 维护者决定），不属于当前 P0 正式状态机，不作为当前对外 API 状态返回（转换规则待维护者决策，见 `04` §2.1.1）；`ready` 时返回 `document_id` 与文件入口 |
 
 - **权限与错误**：未认证 401；非本人/不存在 404（不泄露存在性）；非法状态转换 409（重复 `complete`/`abort` 按上表幂等返回同一最终状态，不属于状态冲突）；预签名过期 410；超过声明大小或配额 413；非 PDF 415；校验/分片列表不匹配 422（含 Multipart 分片清单核对不一致）；错误体统一 RFC 9457。
 - **失败与幂等**：重复 `complete`/`abort` 幂等并返回同一最终状态/同一 `document_id`；服务重启从 `upload_intents` 恢复；归档失败可重试；`inbox/` 对象仅在正式对象校验成功后删除；`ready` 前不对客户端暴露文档；PG↔S3 失败/孤儿/GC 契约见 `04` §2.1.5。
 - **Multipart 完成核对（2026-12-31 补全；同日补正分片大小与 Complete 清单来源；`55` D-61、`16` S-2.1/S-4）**：客户端提交的 `parts` 是完成请求的候选清单；服务端从 `ListParts`（单页最多 1,000，必须取完全部页）取得**实际上传分片状态**用于核验，逐项核对：`part_number` 必须为 `1..n` 连续序列（无缺号/跳号；`n` 由 `declared_size` 与 `part_size` 决定）；每个提交的 `ETag` 与对应实际分片一致；分片大小符合预期（非末片必须等于 `part_size` 且满足存储供应商最小分片大小限制；末片 = `declared_size - part_size×(n-1)` 且 > 0；所有分片大小之和必须等于 `declared_size`）；清单完整（无遗漏已上传分片，也无未提交的实际分片）；`part_size`、最大分片数、单片大小上限与对象总大小上限由存储适配层按实际供应商限制校验，不依赖 `CompleteMultipartUpload` 失败才发现。核对一致后，服务端以**客户端提交清单**的 `part_number + ETag` 按 `part_number` 升序构造 `CompleteMultipartUpload` 请求；**不得不加区分地直接把 `ListParts` 返回结果当作 Complete 请求清单**。不一致时拒绝完成（复用既有 `422` 校验/分片列表不匹配语义，不新增错误体系；更精确的 `type`/细分错误码由维护者决定），不调用 `CompleteMultipartUpload`、不创建/修改 `documents`、不置 `ready`，`upload_intents` 保持现有非终态，已上传分片与 `inbox/` 对象保留供客户端修正后重试或按过期/TTL 清理（`04` §2.1.1/§2.1.5）。**ETag 只用于分片状态核对，不是整文件内容校验值**（`16` S-2.1）；`CompleteMultipartUpload` 成功后仍按 `16` S-4 执行 `HeadObject` + 整文件流式 SHA-256，SHA-256 与声明值不一致时不提交。
-- **`abort` 与物理清理（2026-12-31 补全；同日补清理责任闭环；同日补清理确认方式与 `error_code` 边界）**：`abort` 的幂等结果是业务终态 `aborted`；`AbortMultipartUpload` 与 `inbox/` 对象删除是尽力清理，失败时不得回滚业务终态、不得在响应或日志中伪报“已清理”，必须**持久化失败**到 `upload_intents`（现有 `error_code`/`updated_at`；清理确认前保留行与 `s3_upload_id`/`drop_id`，删除前提见 `04` §2.1.1），由后台任务对非终态、`cleanup_pending` 与所有 `aborted`/`failed`/`expired` 等终态行（无专用清理标记时逐行按 `s3_upload_id`/`drop_id` 对账，不依赖 `error_code` 筛选）重试清理（`16` S-4、`03` 故障矩阵）；清理完成以 S3 对账为准：`inbox/` 对象用 `HeadObject`（确认不存在）或 `ListObjectsV2(inbox/{drop_id}/)` 为空确认；**Multipart Upload 不能用 `HeadObject` 确认**——已知 `s3_upload_id` 时**必须先尝试调用 `AbortMultipartUpload`**（不得因 `ListParts` 初始为空而跳过 Abort），Abort 后分页调用 `ListParts`：仍有分片则再次 `AbortMultipartUpload` 并重新分页 `ListParts`，直到分片列表为空（满足分片清理确认要求；并发分片上传期间一次 Abort 成功不等于资源已清理）；`AbortMultipartUpload` 或 `ListParts` 返回 `NoSuchUpload` **不得直接判定整个清理完成**（也可能表示无效 UploadId 或已 Complete，且不能证明 `inbox/` 对象已删）：须检查对应 `inbox/` 对象是否存在并按对象清理流程处理，同时以 `inbox/{drop_id}/original.pdf` 为 Prefix 分页查询 `ListMultipartUploads`（每页最多 1,000 条；若 `IsTruncated` 为真，使用返回的 `NextKeyMarker`/`NextUploadIdMarker` 继续查询直到全部页读取完成），并对每条返回记录比较其 `Key` 是否与 `inbox/{drop_id}/original.pdf` 完全相等，只对 Key 完全匹配的未完成 MPU 执行 `AbortMultipartUpload`，再用分页 `ListParts` 确认分片清理（不得把仅 Prefix 匹配的其他对象当成目标 MPU）；只有对象与相关 MPU 均完成清理确认后，才进入行删除判断，查询失败或无法确认时保留行等待后续重试；`ListMultipartUploads`（分页读取全部）可用于发现/核对未完成 MPU，但不能替代对已知 UploadId 的 Abort + `ListParts` 清理确认；`error_code` 是通用错误字段，**不能假定能区分“上传失败”与“清理失败”，清理是否完成不得仅凭 `error_code` 判断**；S3 不可用或无法确认时保留行等待后续重试（不得删行；`04` §2.1.1）。重复 `abort` 返回同一 `aborted` 终态，不因清理是否完成而改变。业务终态、物理清理完成、行可删除是三个独立判定，`status='aborted'` 不表示清理已完成。`upload_intents.status` 中 `cleanup_pending` 暂定为**预留状态**（2026-12-31 维护者决定）：不属于当前 P0 正式状态机，不作为当前对外 API 状态返回；其进入/退出条件、失败重试、终态与多实例行为等状态机规则继续**待维护者决策**（`04` §2.1.1 保留状态值与历史说明），本节不新增状态转换。
+- **`abort` 与物理清理（2026-12-31 补全；同日补清理责任闭环；同日补清理确认方式与 `error_code` 边界）**：`abort` 的幂等结果是业务终态 `aborted`；`AbortMultipartUpload` 与 `inbox/` 对象删除是尽力清理，失败时不得回滚业务终态、不得在响应或日志中伪报“已清理”，必须**持久化失败**到 `upload_intents`（现有 `error_code`/`updated_at`；清理确认前保留行与 `s3_upload_id`/`drop_id`，删除前提见 `04` §2.1.1），由后台任务对非终态与所有 `aborted`/`failed`/`expired` 等终态行（`cleanup_pending` 为预留状态，不纳入当前扫描集合）（无专用清理标记时逐行按 `s3_upload_id`/`drop_id` 对账，不依赖 `error_code` 筛选）重试清理（`16` S-4、`03` 故障矩阵）；清理完成以 S3 对账为准：`inbox/` 对象用 `HeadObject`（确认不存在）或 `ListObjectsV2(inbox/{drop_id}/)` 为空确认；**Multipart Upload 不能用 `HeadObject` 确认**——已知 `s3_upload_id` 时**必须先尝试调用 `AbortMultipartUpload`**（不得因 `ListParts` 初始为空而跳过 Abort），Abort 后分页调用 `ListParts`：仍有分片则再次 `AbortMultipartUpload` 并重新分页 `ListParts`，直到分片列表为空（满足分片清理确认要求；并发分片上传期间一次 Abort 成功不等于资源已清理）；`AbortMultipartUpload` 或 `ListParts` 返回 `NoSuchUpload` **不得直接判定整个清理完成**（也可能表示无效 UploadId 或已 Complete，且不能证明 `inbox/` 对象已删）：须检查对应 `inbox/` 对象是否存在并按对象清理流程处理，同时以 `inbox/{drop_id}/original.pdf` 为 Prefix 分页查询 `ListMultipartUploads`（每页最多 1,000 条；若 `IsTruncated` 为真，使用返回的 `NextKeyMarker`/`NextUploadIdMarker` 继续查询直到全部页读取完成），并对每条返回记录比较其 `Key` 是否与 `inbox/{drop_id}/original.pdf` 完全相等，只对 Key 完全匹配的未完成 MPU 执行 `AbortMultipartUpload`，再用分页 `ListParts` 确认分片清理（不得把仅 Prefix 匹配的其他对象当成目标 MPU）；只有对象与相关 MPU 均完成清理确认后，才进入行删除判断，查询失败或无法确认时保留行等待后续重试；`ListMultipartUploads`（分页读取全部）可用于发现/核对未完成 MPU，但不能替代对已知 UploadId 的 Abort + `ListParts` 清理确认；`error_code` 是通用错误字段，**不能假定能区分“上传失败”与“清理失败”，清理是否完成不得仅凭 `error_code` 判断**；S3 不可用或无法确认时保留行等待后续重试（不得删行；`04` §2.1.1）。重复 `abort` 返回同一 `aborted` 终态，不因清理是否完成而改变。业务终态、物理清理完成、行可删除是三个独立判定，`status='aborted'` 不表示清理已完成。`upload_intents.status` 中 `cleanup_pending` 暂定为**预留状态**（2026-12-31 维护者决定）：不属于当前 P0 正式状态机，不作为当前对外 API 状态返回；其进入/退出条件、失败重试、终态与多实例行为等状态机规则继续**待维护者决策**（`04` §2.1.1 保留状态值与历史说明），本节不新增状态转换。
 - **重复上传**：同用户重复上传相同 `source_sha256` 的响应语义（返回已有文档或 409）**待决策**；不得产生重复 `documents`/重复对象（`04` §2.1.5）。
 - **Multipart 清理**：过期未完成的 Multipart 由服务端后台任务按 TTL 中止（`AbortMultipartUpload`）并清理 `inbox/`，不依赖 S3 事件通知；阈值/分片大小/并发数为服务端可配置项（默认值实现前按真实 PDF 与 R2/B2 实测锁定）。
 - **大小与配额**：P0 原始 PDF 上限与用户配额数值仍待维护者决定（`17` 待选择）；P1 内容包 64 MiB 不适用于 P0 原始 PDF。预签名 PUT 受供应商限制时不能替代服务端检查，归档前必须 `HeadObject` 复核实际大小。

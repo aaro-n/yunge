@@ -1,9 +1,9 @@
 # 🏗️ 云阁 Yunge — 开发进度
 
-> 更新时间: 2026-12-30
+> 更新时间: 2026-12-31
 > 历史计划参考: `blueprints/00-总览/52-MVP最小可运行计划.md`（未按当前代码状态重排，不是当前执行清单）
 > **当前执行权威**: `blueprints/00-总览/78-2027春节开发计划与现行口径.md`（春节 **Windows 基础客户端 + 服务端 API P0；服务端不要求网页；Web 可选/最好有，不进 P0 验收**）；`26`/`76` 为历史
-> **架构唯一事实源**: `blueprints/10-架构/55-全局架构收敛决议.md`（含 2026-12-29 §1A 与 2026-12-30 §1B–§1G；与其余蓝图冲突时以此为准）
+> **架构唯一事实源**: `blueprints/10-架构/55-全局架构收敛决议.md`（含 2026-12-29 §1A、2026-12-30 §1B–§1G 与 2026-12-31 §1H；与其余蓝图冲突时以此为准）
 > **协作入口**: 根目录 `AGENTS.md`（硬红线）+ `CURRENT.md`（当前任务单）
 > ⚠️ **Greenfield 声明（`55` D-54）**：当前 `src/`、`web/` 为旧实现，已全部废弃；下文“当前代码状态”均只作历史记录，新实现按 `79` 从空白重建。
 > 状态口径：任务状态统一使用 `78` §2 的状态词（NOT STARTED / IN PROGRESS / IMPLEMENTED / TESTED / VERIFIED / BLOCKED / DEFERRED）；研究与文档推进另标 RESEARCHED（调研完成）/ DECIDED（已批准决策）/ DOCUMENTED（文档已同步），三者不等于实施、测试或验证完成。下文旧实现记录均为历史，不代表新基线已交付；蓝图的“完成”只代表设计材料。
@@ -19,6 +19,14 @@
 - **当前阻塞**：本文件未记录已确认阻塞；不代表不存在，需按 `CURRENT.md` 与 `78` §5 核对前置条件。
 - **下一步**：按 `CURRENT.md` 任务单推进（任务 2 为 P0 前置，任务 3 为免费准备期；优先级以任务单为准）；文档研究完成不等于实现/验证完成。
 - **状态用词**：按 `78` §2 的统一状态口径（NOT STARTED / IN PROGRESS / IMPLEMENTED / TESTED / VERIFIED / BLOCKED / DEFERRED）。
+
+---
+
+## 📅 2026-12-31 更新（文档与决策推进，非代码）
+
+### 文件保护与修改授权制度独立化（`55` §1H）
+
+- **D-67**（DECIDED / DOCUMENTED，2026-12-31）：文件保护与修改授权制度独立为 `blueprints/00-总览/文件保护与修改授权规范.md`（P0，唯一完整权威来源）；取代 D-66 中“完整清单归 `79` §5”与“不创建新治理文件/目录”两处指路，D-66 其他内容继续有效、原文保留；`79` §5 保留为指针；同步 `55` §1H、`AGENTS.md`、`77`、`02`、`90`。本记录不改变物理权限现状。
 
 ---
 
@@ -87,7 +95,7 @@
 > 新增代码、迁移脚本、查询与测试**一律按 PG 写**，不再新增 SQLite 分支。
 > 迁移完成前，任何“已完成 PG”的表述都是不准确的。
 >
-> **内容包（`55` D-33/D-50，P1 设计、代码未实现）**：P0 只上传原始 PDF；P1 私有 S3 不可变内容包是规范提取内容源；PG 管 metadata/ACL/active version，`document_chunks` 是可重建查询投影。Tantivy/本地 SQLite 将从同一包独立导入；outbox 只传 package ref/version/checksum，不传正文。
+> **内容包（`55` D-33/D-50，P1 设计、代码未实现）**：P0 只上传原始 PDF；P1 私有 S3 不可变内容包是规范提取内容源；PG 管 metadata/ACL/active version，`document_chunks` 是可重建查询投影。搜索后端（第三方 `external` 按 `55` D-63 暂缓；Tantivy 为历史/备选）与客户端本地 SQLite 将从同一包独立导入；outbox 只传 package ref/version/checksum，不传正文。
 
 ---
 
@@ -202,7 +210,7 @@
 - [x] `src/search/normalizer.rs` — 对齐 `60` §5：NFC → 半角假名→全角 → 全角 ASCII→半角 → Unicode 空白折叠 → 小写 → 再 NFC（不做 NFKC；零宽字符保留）
 - [x] `NormalizedText` 偏移映射（输出字符 → NFC scalar 下标）；`NORMALIZER_VERSION = nfc-v1`
 - [x] `src/tests/normalizer_test.rs` — **207 条 golden vectors**：NFC 等价、全角 ASCII、半角假名、浊音合成、空白、大小写、防 NFKC、幂等、偏移
-- [x] `Cargo.toml` `rust-version` 1.80 → **1.91**（Tantivy 0.27 前置；external 仍为可选增强）
+- [x] `Cargo.toml` `rust-version` 1.80 → **1.91**（Tantivy 0.27 前置；external 仍为可选增强）〔历史记录；现行 MSRV 1.94，Tantivy 为历史/备选，搜索口径见 `55` D-62/D-63、`60` v7.5〕
 - [x] `blueprints/30-搜索/71-搜索实施决议.md` — 2026-11-30 收口 41 项搜索决策（资源、PGroonga 可选、客户端处理、原生 FTS、归一化、external/Web 边界）
 - [x] `blueprints/30-搜索/72-内容与导入协议.md` / `73-搜索一致性与迁移协议.md` — R2 拆分骨架（S-E）；71 冻结为决策史
 - [x] **R2-01**：chunk 唯一约束 `UNIQUE(document_id, content_version, chunk_no)` + `documents.active_content_version`
@@ -215,7 +223,7 @@
 - [ ] `documents`：`title_norm`/`author_norm`、`search_analyzer_version`/`analyzer_fingerprint`、`content_updated_at`、`active_content_version`
 - [ ] （P1）客户端 CLI 生成版本化中立内容包：BagIt + Readium、`data/publication.json`、`content.txt`、`chunks.jsonl`、pipeline versions/checksums；私有 S3 immutable 保存，原始大文件单独暂存
 - [ ] （P1）PG 导入器校验包并重算 `content_norm`，分批写入 staging `document_chunks` projection；短事务绑定 package ref / `active_content_version` 并写 package-reference outbox；P0 原始 PDF 上传不受影响
-- [ ] 外部 Tantivy connector 只消费 package ref，按授权从 S3/包 API 导入并回报 task；禁止从 PG 批量同步正文。客户端 SQLite 从同一包导入；这三条链路当前均未实现
+- [ ] 外部 Tantivy connector 只消费 package ref，按授权从 S3/包 API 导入并回报 task；禁止从 PG 批量同步正文。客户端 SQLite 从同一包导入；这三条链路当前均未实现〔历史设计；现行 `external` 按 `55` D-63 暂缓，第三方首选候选为 SeekStorm〕
 - [ ] 索引迁移：实例 `desired_mode` / `active_mode` / `migration_state` + 单书 `index_state`；逐书验证后切换（无 supplement）
 - [ ] 原生 FTS：按 `ts_config` 分组、`plainto_tsquery`（关键词 AND）、GIN、`documents` 驱动 + `LATERAL` 每书取 1 chunk
 - [ ] 分页：`offset/limit`（默认 20、上限 50、`offset` ≤10,000）、`has_more` / `next_offset`、`partial_reasons` / `failed_count`（S-D）
@@ -226,7 +234,7 @@
 - [ ] PG 参数：`autovacuum_max_workers=1`、`max_parallel_maintenance_workers=0`、`maintenance_work_mem≤32 MB`、PgBouncer、语句超时
 - [ ] 测试：NFC 属性/模糊测试、chunk overlap 64 字窗口、ACL、分页、导入重试、分析器版本重建、复合外键、DR
 - [ ] **Phase 2（S-B）**：客户端 SQLite FTS5 本地索引、离线优先、`chunks.jsonl` 可重建性
-- [ ] external（Tantivy/Groonga）：可选增强，MVP 不实现；启用前跑 N1–N7
+- [ ] external（Tantivy/Groonga）：可选增强，MVP 不实现；启用前跑 N1–N7〔历史口径；现行 `external` 按 `55` D-63 暂缓，第三方首选候选 SeekStorm；Tantivy/Groonga 为历史/备选〕
 
 ### 质量工具
 
@@ -283,7 +291,7 @@
 | 模块 | 蓝图 |
 |------|------|
 | PDF 文字提取 | `21-PDF处理实现.md` |
-| 正文搜索 | 默认原生 FTS；PGroonga 由用户安装并后台选择补缺/全量；客户端 CLI 做提取/归一化/chunk；PG 为正文/ACL 权威；external 为可选增强，MVP 不实现。实现清单见“搜索 — 设计已定，待实现” | `55` D-32、`71-搜索实施决议.md`、`60` v6 |
+| 正文搜索 | 默认 PG 原生 FTS（`native`）；PGroonga 可选（用户自装，`pgroonga_full`）；第三方 `external` 按 `55` D-63 暂缓启用，第三方首选候选 SeekStorm；客户端 CLI 做提取/归一化/chunk；PG 为正文/ACL 权威。实现清单见“搜索 — 设计已定，待实现” | `55` D-32/D-62/D-63、`60` v7.5、`71-搜索实施决议.md`、`89` |
 | W3C Web Annotation 标注 | `25-WebAnnotation验证方案.md` |
 | CRDT 同步（Automerge） | `42-CRDT冲突解决.md` |
 | KOReader/Kobo 兼容 | `29-第三方阅读器兼容方案.md` |
