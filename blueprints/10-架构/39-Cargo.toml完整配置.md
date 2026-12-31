@@ -3,7 +3,7 @@
 > 🔴 **现行口径（2026-12-29，`55` D-45/D-46）**：
 > - **单 crate**（不采用 Workspace 多 crate / 多二进制 crate）；根 `Cargo.toml` 与 `Cargo.lock` 受保护，任何依赖变更须维护者批准。
 > - 服务端二进制 **`yunge-server`**；客户端 CLI **`yunge`**（短别名 `yg`）；`book-server`/`book-import`/`yunge-cli` 为历史名。
-> - 数据库 **PostgreSQL 19**（SQL 兼容 PG16+ 子集；`sqlx` 目标 `0.9` + `postgres` feature）；**P0 不引入 Redis/Tantivy/Jieba**；Axum 目标 `0.8`（D-42 单独任务升级，升级前新代码仍按 0.7 语法）。
+> - 数据库 **PostgreSQL 19**（SQL 兼容 PG16+ 子集；`sqlx` 目标 `0.9` + `postgres` feature）；**P0 不引入 Redis/Tantivy/Jieba**；Axum 0.8（D-42/D-65：Greenfield 新代码直接用 0.8；旧代码按 D-54 废弃、不升级）。
 > - **本文是历史依赖调研/拼装草案，不是可直接复制的当前 Cargo.toml**：服务端 infra/CLI 子 crate 旧示例仍包含 Workspace、Jieba、Redis 依赖，仅供历史对照，不应复制；最终依赖以根 `Cargo.toml` 与 `79` 为准。
 > **更新日期**：2026-12-29（单 crate + PG19 口径）；原 2026-11-19
 
@@ -406,7 +406,7 @@ flutter_rust_bridge_codegen = "2"
 | 场景 | 启动命令 |
 |------|---------|
 | 本地开发（当前代码） | `cargo run` |
-| 启用正文搜索 | backend 及 adapter 通过 PoC 选定并实现后再定义 |
+| 启用正文搜索 | P1/P2；`external` 按 `55` D-63 暂缓，当前不定义 feature flag |
 | CI 全量测试 | `cargo test --all-features` |
 | 生产构建（最小体积） | `cargo build --release` |
 | CLI OCR 选项（如实现） | `cargo build --release --features ocr` |
@@ -421,10 +421,10 @@ flutter_rust_bridge_codegen = "2"
 | 数据库 | `sqlx` | 04, 06, 23 |
 | PDF 文字提取 | `pdf-extract` | 21, 22 |
 | EPUB 解析 | `epub` + `scraper` | 34 |
-| 在线搜索分词/分析 | PG 原生 FTS / PGroonga（可选）/ external 第三方首选 SeekStorm（待 PoC） | `55` D-32/D-37/D-62、`60` v7.4、`89` |
+| 在线搜索分词/分析 | PG 原生 FTS / PGroonga（可选）/ external 第三方首选 SeekStorm（`external` 按 `55` D-63 暂缓） | `55` D-32/D-37/D-62/D-63、`60` v7.5、`89` |
 | S3 存储 | `aws-sdk-s3` | 16 |
 | Redis | `redis` | 17 |
-| 搜索 | backend adapter（实例级三模式：native 默认 / PGroonga 可选 / external 第三方首选 SeekStorm，待 PoC） | `55` D-32/D-62、`60` v7.4、`89` |
+| 搜索 | backend adapter（实例级三模式：native 默认 / PGroonga 可选 / external 第三方首选 SeekStorm，按 `55` D-63 暂缓） | `55` D-32/D-62/D-63、`60` v7.5、`89` |
 | 验证 | `validator` | 25 |
 | 事件总线 | `tokio::sync::broadcast` | 37 |
 | CLI | `clap` | 33 |

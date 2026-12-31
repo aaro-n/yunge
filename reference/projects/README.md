@@ -2,6 +2,8 @@
 
 > **定位**：本目录存放从 GitHub 克隆的行业标杆项目，为云阁 Yunge 的设计提供参考。
 >
+> **状态口径**：分类表「吸收内容」仅为参考资料点，**不等于 `ADOPTED` 或云阁当前架构**；采用状态（`ADOPTED`/`REFERENCE_ONLY`/`REJECTED`/`DEFERRED`/`HISTORICAL`/`待核实`）见下方 §项目状态与选型记录「逐项目采用状态清单」（2026-12-30，覆盖全部 76 个目录），最终以 `55` 与专题蓝图为准。
+>
 > **溯源蓝图**：[`blueprints/95-参考与研究/53-技术吸收与溯源指南.md`](../../blueprints/95-参考与研究/53-技术吸收与溯源指南.md) — 各项目的技术闪光点和吸收方式。
 > **基座调研**：[`blueprints/95-参考与研究/81-架构参考项目调研与云阁基座方案验证.md`](../../blueprints/95-参考与研究/81-架构参考项目调研与云阁基座方案验证.md)（初版）・[`83-基座参考项目复核与调整建议.md`](../../blueprints/95-参考与研究/83-基座参考项目复核与调整建议.md)（2026-12-29 复核，含源码行号证据）。
 > **评审回应**：[`84-2026-12-29-评审回应-上游处理方式调研与参考同步.md`](../../blueprints/95-参考与研究/84-2026-12-29-评审回应-上游处理方式调研与参考同步.md) — 2026-12-29 按 Greenfield 评审逐项检索上游，并固定版本部分同步（§十）。
@@ -30,6 +32,7 @@
 | Flutter 本地 SQLite（Drift）/ PGroonga / ICU4X | 十、评审回应新增（`drift` / `immich-mobile` / `pgroonga` / `icu4x`）；对照见 `84` §9.3 |
 | 缓存/ETag/条件请求/缓存失效/变更通知/LRU·TinyLFU·Singleflight/Redis-compatible | 十一、缓存架构研究新增（`cache-*`）；调研结论见 `86`，研究稿 `87`/待选择 `88`，讨论史 `85` |
 | 服务端数据复用/HTTP 条件请求/缓存库对比/客户端同步对照 | 十二、数据复用与同步研究新增（`cache-mini-moka` / `cache-quick-cache` / `sync-*` / `data-reuse-rfcs`）；研究见 `10-架构/87` §19、调研 `86` §10–§11、待选择 `88` §9 |
+| 对象存储上传/删除/GC/备份的一致性与故障处理对照（成熟项目，只读） | 十三、2026-12-31 成熟项目对照研究（未同步到本目录）+ `04` §2.1.5、`16` S-4/S-5、`07` §6 |
 | 删除后重建/锁定 commit | 下方「删除后如何重建 / 从源站获取」 |
 
 ---
@@ -40,8 +43,8 @@
 
 | 目录 | 来源 | 吸收内容 | 对应蓝图 |
 |------|------|---------|---------|
-| `komga/` | [gotson/komga](https://github.com/gotson/komga) (Kotlin) | 领域模型 (Book/Series/R2Locator)、双重哈希、Metadata Lock、OPDS、Session 认证 | `04`, `12`, `15`, `20`, `23` |
-| `Kavita/` | [Kareadita/Kavita](https://github.com/Kareadita/Kavita) (C#) | AgeRestriction 分级、库级权限、SignalR 实时事件 | `04`, `15`, `55`（不采用事件总线，见 D-19） |
+| `komga/` | [gotson/komga](https://github.com/gotson/komga) (Kotlin) | 领域模型 (Book/Series/R2Locator)、双重哈希、Metadata Lock、OPDS（参考）；Session 认证不采用（`55` D-04 已改 JWT） | `04`, `12`, `15`, `20`, `23` |
+| `Kavita/` | [Kareadita/Kavita](https://github.com/Kareadita/Kavita) (C#) | AgeRestriction 分级、库级权限；SignalR 实时事件仅作参考，不采用事件总线（`55` D-19） | `04`, `15`, `55`（不采用事件总线，见 D-19） |
 | `calibre-web/` | [janeczku/calibre-web](https://github.com/janeczku/calibre-web) (Python) | Kobo Sync 认证流程、WebDAV 进度同步 | `15`, `29`, `32` |
 
 ### 二、Readium 生态
@@ -83,7 +86,7 @@
 | `css/` | CSS 框架参考 | 响应式布局参考 | `18` |
 | `api/` | 前端 API 封装参考 | TanStack Query / SWR 模式 | `18`, `40` |
 | `client/` | 客户端 API SDK 参考 | openapi-fetch 类型安全模式 | `18`, `40` |
-| `md/` | Markdown 渲染参考 | — | — |
+| `md/` | [glynnbird/md](https://github.com/glynnbird/md) (Node.js + PouchDB) | 离线 Markdown 应用（PouchDB 离线参考） | — |
 | `news-ui/` | [dubinc/dub](https://github.com/dubinc/dub) + [Azure/fetch-event-source](https://github.com/Azure/fetch-event-source) | 生产级 UI / SSE / SWR | `18` |
 
 ### 六、PDF / EPUB 处理与上传
@@ -195,19 +198,134 @@
 
 ---
 
-## 项目状态与选型记录（2026-12-30 建议标准；不批量回填）
+## 十三、2026-12-31 成熟项目对照研究（只读；未同步源码到本目录）
+
+> 来源：架构遗留问题「成熟项目实现对照专项研究」。**本目录未新增子目录、未复制任何文件**；上游仅本地临时克隆/官方文档读取（不进入本仓库）。本节只登记“参考了什么、结论是什么、采用状态如何”，不改变下方 76 个目录的清单与统计。
+> 采用状态口径同下节（`ADOPTED`/`REFERENCE_ONLY`/`REJECTED`/`DEFERRED`/`HISTORICAL`）；**本次新增/未同步项目一律 `REFERENCE_ONLY`**，只有写入 `55` 或专题现行契约的规则才算 `ADOPTED`。推断或未核实项保留证据等级（`UNCERTAIN`/待复核）。许可证列以各上游仓库 LICENSE 为准，未逐一复核处标“待复核”。
+
+| 上游 | 核实版本 | 许可证 | 同步状态 | 参考范围与结论 | 采用状态 | 证据等级 |
+| :-- | :-- | :-- | :-- | :-- | :-- | :-- |
+| `immich-app/immich` | commit `9fb8ce7`（2026-12-26） | AGPL-3.0（仅行为/架构参考，不复制代码） | 未同步（`immich-mobile/` 仅 Flutter 依赖参考，见 §十） | 上传 `asset_upload`/完成提交/清理/完整性报告/备份顺序；借鉴：取消先删文件后删行、完整性只报告不自动删；不采用：Redis 锁、队列、`unlink` 失败静默、上传即落最终路径 | `REFERENCE_ONLY` | 源码 + 官方备份文档；ML 故障行为为 **UNCERTAIN**（基于 compose/job 结构推断） |
+| `tus/tusd` + tus 1.0 协议 | tusd commit `d7c3658`（2026-12-29） | 待复核（以仓库 LICENSE 为准） | 未同步 | offset 冲突 409 不改资源、`FinishUpload` 校验总字节、`Terminate` 幂等；用于对照 `07` §6/`16` S-4 的分片核对（`ListParts` 与提交清单核对；ETag 非内容校验）；不采用 offset 协议与 `.info` 对象 | `REFERENCE_ONLY` | 源码 + tus 1.0 规范；`.info` 写失败是否留 MPU 为 **UNCERTAIN** |
+| `nextcloud/server` | commit `0c9580f`（2026-12-30） | AGPL-3.0（仅行为/架构参考） | 未同步 | 对象键=fileid、`.part`→正式行、`rmObject` 先删对象后删行、404 幂等；孤儿对象长期未恢复（Issue #34509；PR #68639/#68743）作为反例；memcache 可选、DB 锁默认 | `REFERENCE_ONLY` | 源码 + 官方文档 + Issue/PR |
+| `gitlabhq/gitlabhq`（镜像）+ 官方 handbook/docs | 镜像 commit `d7b9a61`（2026-10-23）；handbook 2026-12 | 待复核（社区版以仓库 LICENSE 为准） | 未同步 | 边界声明 + 静态检查 + 只拦新增（`bounded_contexts.yml`、RuboCop cop、`dependency_cruiser` 基线）；Redis 为必需组件（session/后台任务）；对象存储迁移 `rclone sync` 需停机、备份不含桶内对象——规模不同，**不套用到云阁** | `REFERENCE_ONLY`（治理思路参考） | 源码 + 官方文档；Sidekiq 默认重试次数未在本仓库核实（不引用） |
+| `microsoft/rust-guidelines`（Pragmatic Rust Guidelines） | commit `28f8306`（2026-11-30），Version 2026.6 | MIT | 未同步 | 模块/依赖注入/重导出/测试位置条款（`M-NO-GLOB-REEXPORTS`、`M-INTEGRATION-TESTS` 等）；`M-SMALLER-CRATES` 不适用于云阁单 crate（D-45/D-53） | `REFERENCE_ONLY` | 官方指南在线全文 |
+| `Aider-AI/aider` | commit `5dc9490`（2026-05-22 最后提交）；2094 open issues | Apache-2.0 | 未同步 | AI 上下文：符号地图（`repomap.py`）+ 人工指定 chat files；约定文件只读 `--read`；用于复核 `90` §7.1 的 DEFERRED 结论 | `REFERENCE_ONLY`（不引入工具） | 源码 + 官方文档 |
+| `continuedev/continue` | commit `5522c6f`（2026-07-20 提交；2026-12-28 pushed） | Apache-2.0 | 未同步 | AI 上下文：根 `AGENTS.md`/`.continue/rules`/目录就近 `rules.md` + globs/regex；检索按 contextLength 预算；规则不进 autocomplete/apply；用于复核 `90` §7.1 | `REFERENCE_ONLY`（不引入工具） | 源码 + 官方文档 |
+
+> 已登记项目不重复新增：`stump`/`clean-axum`/`realworld-axum-sqlx`/`kasbuunk-monolith`/`filebrowser` 等已列入 §七与逐项目采用状态清单（2026-12-30），本轮只补充核对结论，不改其状态。
+
+---
+
+## 项目状态与选型记录（2026-12-30 标准与逐项目采用状态清单）
 
 > 目的：76 个目录不是“都推荐采用”。**本索引只是调查入口，不是已核实维护状态/许可证/适用性的推荐清单**；引用前必须按下方模板核实版本、许可证、维护状态与最终结论。每个参考项目应能回答：为什么值得研究、借鉴哪一部分、哪部分不适合、为什么不直接用整个项目、对应哪个蓝图、版本是否可复验；被否/被取代的也要留痕，避免复查时重新拿不合适的方案。
+
+**版本/同步状态**（描述来源是否可复现）
 
 | 状态 | 含义 |
 | :-- | :-- |
 | `PINNED` | 已固定 commit/tag，可复现 |
 | `PARTIAL` | 固定版本但只同步了部分文件（§十–§十二） |
-| `UNPINNED / HISTORICAL` | 旧快照，无 commit，仅历史参考 |
-| `REFERENCE_ONLY` | 只提取设计/模式（如 `reference-code` #38-42），不接入 |
+| `UNPINNED` | 旧快照，无固定 commit，仅历史参考 |
+| `HISTORICAL` | 历史材料/旧快照，不作为现行依据（可与 `UNPINNED` 叠加） |
+
+**采用状态**（描述云阁是否采用其行为/设计/标准，不等于复制代码或采用其架构）
+
+| 状态 | 含义 |
+| :-- | :-- |
+| `ADOPTED` | 明确采用某个行为/设计/标准（不等于采用整个项目或复制代码） |
+| `REFERENCE_ONLY` | 仅作参考（如 `reference-code` #38-42），不接入 |
 | `REJECTED` | 已评估并排除（理由见 `95-参考与研究/90` 或 `57`/`56`） |
-| `SUPERSEDED` | 曾考虑/采用，后被其他方案取代 |
+| `DEFERRED` | 方向认可但暂缓/待条件 |
+| `HISTORICAL` | 历史材料或已被取代的旧方案，不作现行依据 |
+| `SUPERSEDED` | 曾考虑/采用，后被其他方案取代（归入历史） |
 | `NEEDS_RECHECK` | 版本或结论已过期，使用前必须重核 |
+
+> 分类表中的「吸收内容」列只表示参考资料点，**不等于 `ADOPTED`，也不代表云阁当前架构**；最终采用以 `55` 与专题蓝图为准。逐项目采用状态见下方清单；新增或引用项目时按下方模板登记依据。
+
+### 逐项目采用状态清单（2026-12-30；覆盖全部 76 个目录）
+
+> 判定口径：`ADOPTED` = 明确采用某行为/设计/标准（不等于采用整个项目或复制代码）；`REFERENCE_ONLY` = 仅参考、未接入；`DEFERRED` = 方向认可但暂缓/待条件；`REJECTED` = 已明确排除或不引入；`HISTORICAL` = 历史材料或已被取代的旧方案；`待核实` = 证据不足。版本/同步状态另见下方「删除后如何重建」（旧快照多为 `UNPINNED`）。
+
+| 目录 | 采用状态 | 依据 / 说明 |
+| :-- | :-- | :-- |
+| `annotator-pouchdb/` | `REFERENCE_ONLY` | 离线标注/PouchDB 同步模式参考；复杂批注与离线同步为 P1/P2（`55` D-49），未采用 |
+| `api/` | `REFERENCE_ONLY` | 前端 API 封装参考（TanStack Query/SWR）；Web 可选，未采用 |
+| `automerge/` | `DEFERRED` | CRDT 暂缓至多端并发编辑成为真实痛点（`55` D-09/D-49）；P0 不做 |
+| `automerge-rs/` | `DEFERRED` | 同上；Rust 原生 CRDT 仅留作 P1/P2 候选 |
+| `cache-cloudflare-docs/` | `REFERENCE_ONLY` | 缓存机制研究参考（`86`/`87`）；未写入 `55`、不实施 |
+| `cache-couchdb/` | `REFERENCE_ONLY` | 文档 revision/`_changes` 研究参考；不照搬 `_rev`/复制协议（§十一） |
+| `cache-debezium/` | `REJECTED` | PG CDC/logical decoding 研究；§十一明确「当前不引入」（`87` §6.3、`88` #18） |
+| `cache-dragonfly/` | `REFERENCE_ONLY` | Redis 兼容 L2 候选研究；许可非 OSI、资源假设需谨慎；不实施 |
+| `cache-github-docs/` | `REFERENCE_ONLY` | ETag/`If-None-Match`/304 研究参考；未形成现行契约 |
+| `cache-golang-sync/` | `REFERENCE_ONLY` | Singleflight 参考（#38）；未引入依赖 |
+| `cache-lru-rs/` | `REFERENCE_ONLY` | 极简 LRU 候选对比（`88` #6）；未引入 |
+| `cache-materialize/` | `REJECTED` | 增量视图维护研究；§十一明确「不引入」（`87` §7、`88` #16） |
+| `cache-microsoft-api-guidelines/` | `REFERENCE_ONLY` | API 条件请求/ETag 计算研究参考（`87` §5/§10、`88` #1/#9）；未写入 `55` |
+| `cache-mini-moka/` | `REFERENCE_ONLY` | 轻量 L1 候选对比（`88` #6）；未引入 |
+| `cache-moka/` | `REFERENCE_ONLY` | Rust L1 候选参考（#38）；未引入依赖 |
+| `cache-postgres/` | `REFERENCE_ONLY` | Trigger + LISTEN/NOTIFY 研究参考（#39）；非持久队列未采用 |
+| `cache-quick-cache/` | `REFERENCE_ONLY` | 并发缓存候选对比；TTL/事件未实现、MSRV 需核对；未引入 |
+| `cache-redis/` | `REFERENCE_ONLY` | client-side caching/tracking 研究参考（#40）；Redis 仅 P1/P2 可选、不承载登录态（`55` D-04/D-23） |
+| `cache-rfcs/` | `REFERENCE_ONLY` | RFC 9110/9111 条件请求/HTTP 缓存语义研究参考；未形成现行契约 |
+| `cache-valkey/` | `REFERENCE_ONLY` | Redis 兼容 L2 候选研究（#40）；未引入 |
+| `cache-varnish/` | `REFERENCE_ONLY` | 前置响应缓存/purge 机制研究参考；未引入 |
+| `calibre-web/` | `REFERENCE_ONLY` | Kobo Sync 认证流程、WebDAV 进度同步参考（`29`/`32`）；未采用实现 |
+| `clean-axum/` | `REFERENCE_ONLY` | 基座参考（`83`）：薄 AppState/初始化集中；Workspace/Clean Architecture/SeaORM/prefork 明确不采用 |
+| `client/` | `REFERENCE_ONLY` | 前端 API SDK/openapi-fetch 参考；Web 可选，未采用 |
+| `cops/` | `REFERENCE_ONLY` | OPDS 服务器 PHP 参考；仅对比 |
+| `css/` | `REFERENCE_ONLY` | CSS/响应式布局参考；Web 可选，未采用 |
+| `data-reuse-rfcs/` | `REFERENCE_ONLY` | RFC 9530/6902/7396/6578 研究参考（`87` §19）；未写入 `55` |
+| `drift/` | `ADOPTED` | 客户端本地 SQLite 访问采用 Drift（`drift_flutter` + `drift`，`55` D-58）；本地库为可重建缓存 |
+| `filebrowser/` | `REFERENCE_ONLY` | TUS 断点上传/单二进制参考；P0 上传走 S3 `inbox/`（`55` D-38/D-50），不采用 TUS 为 P0 契约 |
+| `icu4x/` | `DEFERRED` | `icu_normalizer` 是否引入留待 PoC（`55` D-37）；当前 `nfc-v1` 不重写 |
+| `immich-mobile/` | `REFERENCE_ONLY` | 仅依赖/架构事实参考（Drift 在生产 Flutter 的使用；AGPL 不复制代码）；项目本身未采用 |
+| `iso/` | `ADOPTED` | EPUB 3 / OPDS 2 / W3C Web Annotation 标准依据（`34`/`07`/`41`/`25`）；IIIF 仅参考、未采用 |
+| `kasbuunk-monolith/` | `REFERENCE_ONLY` | 基座参考（`83`）：单 crate 组合根/单 Repo 结构体；不采用 RON 配置/多 transport |
+| `Kavita/` | `HISTORICAL` | 早期不完整快照（UNPINNED，`83` 未作为证据）；当前固定版本行为参考为 `kavita-upstream/` |
+| `kavita-upstream/` | `ADOPTED` | `55` D-57 采用 `SecurityStamp` 思路（`token_version`/`is_active` 每请求 PK 校验；GPL 仅行为参考，不复制代码） |
+| `komga/` | `REFERENCE_ONLY` | 领域模型/双重哈希/Metadata Lock/OPDS 参考；Session 认证已排除（`55` D-04）；旧快照 UNPINNED |
+| `koreader-sync-server/` | `ADOPTED` | KOReader 兼容路由与阶梯哈希行为（`55` D-14/D-15；P1/P2，不复制实现） |
+| `kotlin-toolkit/` | `REFERENCE_ONLY` | Android/Readium Locator 参考；客户端路线为 Flutter + pdfrx（D-43），未采用 |
+| `md/` | `REFERENCE_ONLY` | 实际 README 为 glynnbird/md（Node.js + PouchDB 离线 Markdown 编辑器）；`53` §44 记「PouchDB 离线应用参考」；未发现现行采用决策 |
+| `modular-monolith-reference/` | `REFERENCE_ONLY` | 基座参考（`83`）：contracts/公开接口协作、架构测试思想；不采用 Workspace/outbox/RabbitMQ |
+| `news-ui/` | `REFERENCE_ONLY` | 生产 UI/SSE/SWR 参考；Web 可选，未采用 |
+| `NoteSelf.github.io/` | `REFERENCE_ONLY` | 离线笔记 PWA 参考；未采用 |
+| `pdfjs/` | `ADOPTED` | Web PDF 使用 PDF.js + Range（`55` D-12 / `03`）；D-56 坐标一致性探针依据 |
+| `pdfjs-express/` | `REFERENCE_ONLY` | 商业 PDF.js 封装参考；未采用 |
+| `pdfjs-express-viewer-angular-sample/` | `REFERENCE_ONLY` | Angular 集成示例参考；未采用 |
+| `pdfjs-express-viewer-blazor-sample/` | `REFERENCE_ONLY` | Blazor 集成示例参考；未采用 |
+| `pdfjs-express-viewer-svelte-sample/` | `REFERENCE_ONLY` | Svelte 集成示例参考；未采用 |
+| `pdfjs-express-viewer-vue-sample/` | `REFERENCE_ONLY` | Vue 集成示例参考；未采用 |
+| `pdfrx/` | `ADOPTED` | `55` D-43：Windows P0 客户端采用 Flutter + pdfrx + PDFium；D-56 坐标契约参考 |
+| `pgroonga/` | `ADOPTED` | `55` D-32/D-37：可选 PG 插件（用户自装后 `pgroonga_full`）；默认 `native`，非强制依赖 |
+| `polar-bookshelf/` | `REFERENCE_ONLY` | PDF + 标注管理参考；复杂批注 P1/P2，未采用 |
+| `r2-streamer-js/` | `REFERENCE_ONLY` | 解析器链/Publication Server 参考；未采用其实现 |
+| `react-complex-tree/` | `REFERENCE_ONLY` | 书架侧边栏树组件参考；Web 可选，未采用 |
+| `react-ui/` | `REFERENCE_ONLY` | Design Tokens 参考；未采用 |
+| `readium/` | `ADOPTED` | Readium Architecture/Locator/Positions/WebPub Manifest 规范模型采用（`55` D-16/D-17、`03`）；不采用完整服务实现 |
+| `readium-js-viewer/` | `REFERENCE_ONLY` | TypeScript EPUB 渲染引擎参考；客户端路线 Flutter + pdfrx（D-43），未采用 |
+| `realworld-axum-sqlx/` | `REFERENCE_ONLY` | 基座参考（`83`）：薄 AppState/启动迁移/DB 约束错误映射；仅借鉴模式，不采用整个项目 |
+| `realworld-go/` | `REFERENCE_ONLY` | 基座参考（`83`）：路由/中间件集中装配、错误分层、request_id；仅借鉴模式 |
+| `shopping-list-vanillajs-pouchdb/` | `REFERENCE_ONLY` | 离线优先示例参考；P0 无离线 outbox（`55` D-49），未采用 |
+| `smoke-tests/` | `REFERENCE_ONLY` | 测试策略参考；未采用 |
+| `stump/` | `REFERENCE_ONLY` | 基座参考（`83`）：启动失败退出/关闭清理/压缩白名单；多 crate/SeaORM/apalis/多套错误不采用 |
+| `swift-toolkit/` | `REFERENCE_ONLY` | iOS/Readium Parser 参考；客户端路线 Flutter + pdfrx，未采用 |
+| `sync-electric/` | `REJECTED` | §十二明确「不引入」；仅读路径/运维成本对照（P0 无离线同步，D-49） |
+| `sync-powersync-dart/` | `REJECTED` | §十二明确「不引入，仅工程量对照」；需配套 PowerSync Service |
+| `sync-powersync-service/` | `REJECTED` | §十二明确「不引入」；仅说明成熟同步成本 |
+| `sync-watermelondb/` | `REJECTED` | §十二明确「不引入」；仅参考同步原语（非 Flutter） |
+| `task-list.rs/` | `REFERENCE_ONLY` | 基座参考（`83`）：RFC 7807/组合根/ExitCode；4-crate Workspace/Ports trait 覆盖不采用 |
+| `tauri/` | `REFERENCE_ONLY` | ACL/scope 参考；桌面客户端路线为 Flutter + pdfrx（D-43），Tauri 仅桌面备选（`90` §3.1），未采用 |
+| `thorium-reader/` | `REFERENCE_ONLY` | 桌面阅读器参考；未采用 |
+| `ui/` | `REFERENCE_ONLY` | shadcn/ui 参考；Web 可选，未采用 |
+| `validate-web-annotation/` | `REFERENCE_ONLY` | W3C Web Annotation 校验工具参考；完整标注模型为 P1/P2（D-44/D-49），未采用 |
+| `workbox/` | `REFERENCE_ONLY` | PWA Service Worker 离线策略参考；Web 可选，未采用 |
+| `workspace/` | `HISTORICAL` | 旧不完整快照（UNPINNED），以根目录新 clone 完整版为准；相关旧结构 `06` 已为历史 |
+| `xournalpp/` | `REFERENCE_ONLY` | 手写标注/PDF 标注参考；手写与复杂批注 P1/P2，未采用 |
+| `zino/` | `REFERENCE_ONLY` | 基座参考（`83`）：存储能力边界思想；Cluster 框架/opendal 多后端不采用 |
+| `zotero-reader/` | `REFERENCE_ONLY` | 标注位置模型参考（`{pageIndex, rects[]}` 影响 D-56 共识）；AGPL 仅模型参考、不复制代码；非整项目 ADOPTED |
 
 使用要求：新引用一个参考项目时，在对应主题文档的修订记录里写清「借鉴什么 / 禁抄什么 / 为何不直接用整个项目 / 版本或 commit」；大规模引用或新增目录同步到本索引并注明版本。
 
@@ -227,7 +345,7 @@
 值得参考的设计：
 不采用的设计：
 与云阁的差异：
-最终结论：ADOPTED / REFERENCE_ONLY / REJECTED / DEFERRED
+最终结论：ADOPTED / REFERENCE_ONLY / REJECTED / DEFERRED（历史材料标 HISTORICAL，不作现行候选）
 对应的云阁决策文档：
 ```
 
@@ -264,7 +382,7 @@
 
 > **现状结论**：本索引**不能完整无损地重建全部旧快照**。
 > - 本目录共 76 个目录（原有 54 个 + 2026-12-30 缓存研究 15 个 `cache-*` + 数据复用/同步研究 7 个（`cache-mini-moka` / `cache-quick-cache` / `sync-*`×4 / `data-reuse-rfcs`），均已登记；4 个 `pdfjs-express-viewer-*-sample` 已单列）；索引另含 1 行提取代码记录。
-> - 其中 8 个带 `.git` 且可锁定到具体 commit；8 个为 2026-12-29 评审回应新增的**固定版本部分同步**（见 §十）；15 个为 2026-12-30 缓存研究新增的**固定版本部分同步**（见 §十一）；7 个为 2026-12-30 数据复用/同步研究新增的**固定版本部分同步**（见 §十二）；其余旧快照为早期无 `.git` 快照，**没有记录 commit/tag**，统一标记 `UNPINNED / HISTORICAL`，不得当作当前上游实现，且有 15 行索引（14 个项目目录 + 1 行提取代码）没有上游 URL。
+> - 其中 8 个带 `.git` 且可锁定到具体 commit；8 个为 2026-12-29 评审回应新增的**固定版本部分同步**（见 §十）；15 个为 2026-12-30 缓存研究新增的**固定版本部分同步**（见 §十一）；7 个为 2026-12-30 数据复用/同步研究新增的**固定版本部分同步**（见 §十二）；其余旧快照为早期无 `.git` 快照，**没有记录 commit/tag**，版本状态标记 `UNPINNED`；采用状态按上方逐项目清单（多数为 `REFERENCE_ONLY`，`Kavita`/`workspace` 为 `HISTORICAL`），不得当作当前上游实现，且有 14 行索引（13 个项目目录 + 1 行提取代码）没有上游 URL。
 > - `reference/joplin/`、`reference/seacher/`、`reference/tantivy-lizi/` 是独立顶层目录，不在本索引内（分别见 `57`/`58`/`53`；其中 `joplin` 为 commit `58fbd837cac2f9ea8fb9a1edbcb7f0f5b0d3d6aa` 的本地克隆）。
 
 ### 可精确重建的 8 个项目（URL + commit 已锁定）
@@ -295,7 +413,7 @@ git -C reference/projects/<目录> checkout <commit>
 ### 无 `.git` 的旧快照（只能从源站取最新，可能漂移）
 
 - 有上游 URL 的（如 `Kavita`、`komga`、`calibre-web`、`filebrowser`、`readium`、`tauri`、`ui`、`workbox` 等）：按对应行的 GitHub 链接重新 `git clone`；但**无法保证恢复当年的版本**，只能取当前上游。
-- 索引中无 URL 的 15 行：`shopping-list-vanillajs-pouchdb`、`annotator-pouchdb`、`validate-web-annotation`、`react-complex-tree`、`css`、`api`、`client`、`md`、`workspace`、`smoke-tests`、`iso`、`cops`、`workbox`、`NoteSelf.github.io`（以上 14 个目录）+ `tus_upload_embed_search.rs`（提取代码行）。重建前需从本地目录/历史记录确认来源；不要把猜测的仓库当成已核验来源。
+- 索引中无 URL 的 14 行：`shopping-list-vanillajs-pouchdb`、`annotator-pouchdb`、`validate-web-annotation`、`react-complex-tree`、`css`、`api`、`client`、`workspace`、`smoke-tests`、`iso`、`cops`、`workbox`、`NoteSelf.github.io`（以上 13 个目录）+ `tus_upload_embed_search.rs`（提取代码行）。重建前需从本地目录/历史记录确认来源；不要把猜测的仓库当成已核验来源。
 - **提取代码可独立溯源**：`reference-code/*.rs` 头注释记录了来源仓库与源码路径，即使 `reference/projects/` 删除，仍可依据 `reference-code/` 与 `blueprints/95-参考与研究/83` 定位参考来源；但旧快照中的完整代码需重新 clone 源站。
 
 ### 2026-12-30 数据复用/同步研究的部分同步目录（7 个，固定版本，§十二）

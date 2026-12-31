@@ -8,7 +8,7 @@
 > **P0 / P1 边界（`55` D-47/D-50）**：
 > - **P0（春节）**：`yunge login`、`config`、`upload <file.pdf>`、`doctor`。**只上传原始 PDF** 到服务端 `inbox/`（服务端 `CopyObject` + SHA-256 后转 `raw/documents/{sha256}/original.pdf`，见 `16` S-4）。不提取、不打包、不在服务端解析。
 > - **P1（以后）**：`yunge pack` 将 PDF/EPUB 提取并生成版本化 BagIt + Readium 内容包，供 PG、独立搜索引擎和本地 SQLite 分别导入；内容包格式/文件名以 `72` 为唯一来源。
-> **当前内容权威（`55` D-33/D-50 / `72` v0.2）**：私有 S3 中的不可变内容包是 P1 规范提取内容源；PG 只管理 metadata/ACL/active version 并物化可重建的 `document_chunks` 投影。外部 Tantivy 通过 package-reference/认证导入 API 读取同一包，不从 PG 拉正文。包版本、publication、S3 生命周期以 `72` 为准。
+> **当前内容权威（`55` D-33/D-50 / `72` v0.4）**：私有 S3 中的不可变内容包是 P1 规范提取内容源；PG 只管理 metadata/ACL/active version 并物化可重建的 `document_chunks` 投影。外部搜索（首选候选 SeekStorm，按 `55` D-63 暂缓启用；Tantivy/Groonga 历史/备选）通过 package-reference/认证导入 API 读取同一包，不从 PG 拉正文。包版本、publication、S3 生命周期以 `72` 为准。
 > **历史声明**：本文早期 `.bookpkg` / tar.gz / resident daemon、服务端直接处理、`yunge-pack` 的设计均非当前实现；只可参考其流式解压和安全校验实现，不得据此实现格式或数据流。
 > **CLI 设计参考**（通用做法：单一短二进制名 + 子命令，stdout 数据/stderr 日志，`--json`）：
 > - [clig.dev](https://clig.dev/) — 命令行界面设计通用准则
@@ -57,7 +57,7 @@ yunge
 
 > **2026-12-29 口径（`55` D-27/D-32）**：早期「服务端高性能时也能解析 PDF/EPUB、CLI 只兜底」的设想已被排除——提取/归一化/chunk/语言检测统一在 `yunge`，服务端不得绕过 package contract 解析原文件。排除理由：① 应用节点 1 vCPU/512 MB 预算无法承担解析峰值（D-23）；② 单一提取路径避免服务端/CLI 两套实现产生版本漂移；③ 服务端只做校验/导入，二进制不携带 PDF/EPUB 解析依赖。
 
-**三者的唯一联系（P1 内容包）**：BagIt ZIP 内容包格式（`72` v0.2）；P0 只传原始 PDF。
+**三者的唯一联系（P1 内容包）**：BagIt ZIP 内容包格式（`72` v0.4）；P0 只传原始 PDF。
 
 ---
 

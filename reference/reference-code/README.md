@@ -6,7 +6,7 @@
 > **更新日期**：2026-12-30（新增 13 个基座模式文件：来自 `realworld-axum-sqlx` / `clean-axum` / `task-list.rs` / `stump` 的 8 个 + `realworld-go` / `modular-monolith-reference` / `kasbuunk-monolith` / `zino` 的 4 个 + 基座启动骨架整合 1 个；2026-12-29 评审回应新增 PDF 高亮多矩形坐标契约、JWT 撤销/Argon2 并发闸门 #36-37，见 `blueprints/95-参考与研究/84-2026-12-29-评审回应-上游处理方式调研与参考同步.md`；2026-12-30 缓存研究新增 3 个最小参考模式 #38-40（Moka `get_with`/Singleflight、PG LISTEN/NOTIFY 状态机、Redis tracking 边界）；同日扩展数据复用研究新增 #41-42（HTTP 条件请求/缓存策略边界、服务端响应缓存命中流程）；均 REFERENCE_ONLY、未编译、未接入、不引入依赖；机制与证据见 `blueprints/95-参考与研究/86` 与 `blueprints/10-架构/87` §19）
 >
 > **AI 查法**：先看下方「按任务选文件」→ 只打开需要的 1-2 个文件并读头部来源注释 → 需要完整源码去 `../projects/README.md` 定位。带 🗄️/⚠️ 的文件（见「已知问题」）不得照抄。
-> **使用前必读**：参考代码是研究材料，不是云阁的正式实现；可能未编译、与当前 Axum/Rust/SQLx 版本或 `55`/`79` 契约不完全一致。使用前检查：原始来源、版本、许可证、当前版本兼容性、与 `55`/`79` 契约一致性、已知问题。REFERENCE_ONLY/历史文件不得当作已采用方案，也不得自动升级为 ADOPTED。
+> **使用前必读**：参考代码是研究材料，不是云阁的正式实现；可能未编译、与当前 Axum/Rust/SQLx 版本或 `55`/`79` 契约不完全一致。使用前检查：原始来源、版本、许可证、当前版本兼容性、与 `55`/`79` 契约一致性、已知问题。REFERENCE_ONLY/历史文件不得当作已采用方案，也不得自动升级为 ADOPTED；采用状态口径见 `../projects/README.md` §项目状态与选型记录（**ADOPTED 决策不等于参考代码已接入**）。
 
 ## 按任务选文件（AI 先看这里）
 
@@ -45,7 +45,7 @@
 | 11 | `readium_streamer_parser.rs` | `34-EPUB处理实现.md` | [swift-toolkit](https://github.com/readium/swift-toolkit) `Streamer/Parser/` + [r2-streamer-js](https://github.com/edrlab/r2-streamer-js) `parser/` | CompositeParser / PublicationAsset trait / 三级合规 | 🔲 |
 | 12 | `iiif_storage_trait.rs` | `16-S3存储方案.md` | [iiif](https://github.com/jefferywang/iiif) `src/image.rs` | Storage trait 抽象 / IIIF URL 解析 / Redis 缓存层 | 🔲 |
 | 13 | `tus_upload_embed_search.rs` | `14-导入CLI工具.md` | [filebrowser](https://github.com/filebrowser/filebrowser) `tus_handlers.go` + `cmd/root.go` | TUS 断点续传 / 单二进制 embed / 搜索 DSL | 🔲 |
-| 14 | `jwt_error_kind_match.rs` | `15-认证与安全.md` | [jsonwebtoken](https://github.com/Keats/jsonwebtoken) `src/errors.rs` + `Cargo.toml` | ErrorKind 精确匹配 / 加密后端 feature | ✅ |
+| 14 | `jwt_error_kind_match.rs` | `15-认证与安全.md` | [jsonwebtoken](https://github.com/Keats/jsonwebtoken) `src/errors.rs` + `Cargo.toml` | ErrorKind 精确匹配 / 加密后端 feature（旧实现曾用；旧 `src/` 已按 D-54 废弃，重建时按 `43` 重新评估） | 🔲 |
 | 15 | `utoipa_security_aliases.rs` | `46-OpenAPI规范生成.md` | [utoipa](https://github.com/juhaku/utoipa) | #[aliases] / SecurityAddon / Modify trait | 🔲 |
 | 16 | `w3c_annotation_audience_prefer.rs` | `25-WebAnnotation验证方案.md` | [web-annotation](https://github.com/w3c/web-annotation) `model/wd/` | audience / Prefer Header / IRI 生成 | 🔲 |
 | 17 | `epub_fallback_smil_overlay.rs` | `34-EPUB处理实现.md` | [epub-specs](https://github.com/w3c/epub-specs) + [Readium Architecture](https://readium.org/architecture/navigator/) | EPUB 容错解析 / SMIL / Media Overlays | 🔲 |
@@ -55,7 +55,7 @@
 | # | 文件 | 对应蓝图 | 来源项目 | 核心模式 | 状态 |
 |---|------|---------|----------|----------|:---:|
 | 18 | `frontend_api_hooks.ts` | `18-Web前端MVP方案.md` | [openapi-typescript](https://github.com/openapi-ts/openapi-typescript) | openapi-fetch + React Query 封装 | 🔲 |
-| 19 | `frontend_wasm_worker.ts` | `18-Web前端MVP方案.md` | [jieba-rs](https://github.com/messense/jieba-rs) WASM | 前端 WASM 分词 Worker | 🔲 |
+| 19 | `frontend_wasm_worker.ts` | `18-Web前端MVP方案.md` | [jieba-rs](https://github.com/messense/jieba-rs) WASM | 前端 WASM 分词 Worker（历史；`55` D-08 已排除 Jieba WASM Worker，不重建） | 🗄️ |
 
 ## 代码对比文档（决策过程记录）
 
@@ -83,7 +83,13 @@
 | 34 | `storage_accessor_boundary.rs` | `79` §2.1 / `16` / `55` D-38 | `zino` (`crates/zino-storage/src/accessor/mod.rs`, `lib.rs`) | 对象存储薄边界（参考 zino-storage，但只保留 S3、移除全局单例/opendal 多云） | 🔲 |
 | 35 | `base_skeleton.rs` | `79` §2.1/§2.1a / `55` D-45/D-52/D-53 | 上述 8 个基座项目整合（realworld-axum-sqlx / clean-axum / task-list.rs / stump / realworld-go） | 基座启动骨架整合：Config fail-fast → tracing → PgPool + migrate → Storage → AppState → Router + request_id + UserContext extractor →优雅关闭 | 🔲 |
 
-> 状态：✅ = 曾被旧实现吸收（旧 `src/`/`web/` 已按 `55` D-54 废弃，重建按 `79` 重新落地） | 🔲 = 已提取参考，待重建/后续实现 | 🗄️ = 历史方案（已被新决策取代，不要照此实现） | ⚠️ = 存在已知问题/旧语法，见下方「已知问题」
+> **状态口径**（采用状态含义见 `../projects/README.md` §项目状态与选型记录）：
+> - 🔲 = `REFERENCE_ONLY`（已提取参考；未编译、未接入，待重建/后续评估）
+> - 🗄️ = `HISTORICAL`（历史方案或已被新决策取代，不要照此实现）
+> - ⚠️ = `REFERENCE_ONLY` 且有已知问题/旧语法，见下方「已知问题」
+> - ✅ = 仅表示**曾被旧实现吸收**；旧 `src/`/`web/` 已按 `55` D-54 废弃，**不代表当前 `ADOPTED`**（重建按 `79` 重新评估/落地）；当前文件清单已无 ✅ 项
+> - **所有参考代码文件均未接入当前实现**；即使某契约/行为已被 `ADOPTED`（如 #36/#37 对应的 D-56/D-57），参考代码本身仍为 `REFERENCE_ONLY`（未编译/未接入），不等于已实现
+> - 明确排除的参考方案不列为待实现；理由见 `blueprints/95-参考与研究/90` 排除速查
 
 ## 评审回应新增（2026-12-29，REFERENCE_ONLY）
 
@@ -127,7 +133,7 @@
 | `extractor_valid.rs`、`middleware_scope_check.rs` | 使用旧 Axum 0.7 `async_trait`/`FromRequest` 写法；scope 检查属 API Key 管理（P1/P2） | 若要复用，先按 Axum 0.8 `FromRequestParts` 改写；P0 不实现 API Key scope |
 | `service_transactional_outbox.rs` | Outbox 模式属 P1/P2（`55` D-33/D-49），P0 不实现 | 仅作 P1/P2 参考；P0 不建 outbox 表/任务 |
 | `koreader_sync_protocol.rs` | 进度响应含 `placeholder`，非完整 KOReader 兼容实现 | 仅作 P1/P2 协议参考，不得直接宣称兼容 |
-| `frontend_wasm_worker.ts` | 源项目为 N/A（来自设计文档），不是从参考项目提取 | 仅作前端 P1 参考；P0 不做前端 WASM 分词 |
+| `frontend_wasm_worker.ts` | 源项目为 N/A（来自设计文档），不是从参考项目提取；`55` D-08 已排除 Jieba WASM Worker 路线 | 历史设计，仅留档；不重建、不作为 P1 参考实现 |
 
 ### 已调查但未做代码提取的项目（有意或范围外）
 

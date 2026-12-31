@@ -1,6 +1,6 @@
 # API接口定义 — OPDS 主干 + 自定义扩展
 
-> **更新日期**：2026-12-30（P0/P1 分层；JWT + `token_version`；RFC 9457；高亮 `rects[]`）
+> **更新日期**：2026-12-30（P0/P1 分层；JWT + `token_version`；RFC 9457；高亮 `rects[]`；2026-12-31 补全 §6 Multipart 完成核对与 abort 清理语义）
 > 🔴 **P0 / P1 边界（`55` D-44/D-48/D-50）**：P0 使用 `78` §2 最小 REST API（认证/书库/原始 PDF 上传/进度/书签/高亮 `rects[]`）；OPDS/KOReader/Kobo/WebDAV、W3C 完整标注、搜索、内容包同步均为 **P1/P2**，不进入春节验收。
 > **认证**：JWT HS256（24h，claims `uid/sub/tv`）+ 每次认证按 `uid` 查 `users.token_version/is_active`（`55` D-04；2026-12-30 拍板）；P1 API Key；错误体统一 RFC 9457（`43`）。
 > **交互式文档**：本文档描述的所有 API 均通过 `utoipa` 自动生成 OpenAPI 规范，并提供 Swagger UI。详见 `46-OpenAPI规范生成.md`。
@@ -16,16 +16,16 @@
 
 > **OPDS 只管发现和分发，同步由自建扩展 API 负责。**
 > **OPDS 标准只做三件事：浏览书目、搜索内容、获取文件。没有同步功能。**
-> **搜索状态更新（2026-12-29）**：正文搜索端点契约以 `30-搜索/60-搜索语义与后端契约.md`（v7.3）/`71`/`72`/`73` 为准（`54` §15 为历史讨论）；口径：**PG 优先**（`native` 默认、PGroonga 用户自装可选、第三方推迟，`55` D-37）。
+> **搜索状态更新（2026-12-30）**：正文搜索端点契约以 `30-搜索/60-搜索语义与后端契约.md`（v7.5）/`71`/`72`/`73` 为准（`54` §15 为历史讨论）；口径：**PG 优先**（`native` 默认、PGroonga 用户自装可选、第三方 `external` 按 `55` D-62/D-63 首选候选 SeekStorm 但暂缓启用，`55` D-37）。
 > **错误响应格式（2026-12-29 拍板，`55` D-41）**：全站错误一次改为 **RFC 9457 Problem Details**（`application/problem+json`，`type/title/status/detail`），取代旧 `{"error","type","status"}`；5xx 脱敏不变。
 > **文件读取 API（S3 v5，`55` D-38）**：服务端统一返回完整 URL 列表（`{ expires_at, files: [{ name, url }] }`），由服务端决定走 `direct_s3`（预签名 URL 直连）还是 `edge_cdn`（边缘缓存），客户端只认最终 URL；PDF.js 用 1 MB Range 块，详见 `20-数据库与存储/16` 头部与 `99-归档/…/E`。
 > **OPDS 下载**：`GET /opds/v1.2/download/{book_id}` 校验身份后 `302` 跳 15 分钟预签名 URL（零服务器带宽）。
-> **Axum 路由语法（`55` D-42）**：升级 0.8 后路径参数为 `{id}`/`{*rest}`；升级任务完成前新代码仍按 0.7 的 `:id`/`*rest` 写。
+> **Axum 路由语法（`55` D-42/D-65）**：路径参数为 `{id}`/`{*rest}`；Greenfield 新代码直接按 Axum 0.8 编写，旧代码按 D-54 废弃、不升级。
 
 | 原则 | 说明 |
 |------|------|
 | **OPDS 主干** | OPDS 1.2 / 2.0 — 书目发现、正文搜索 API 目标草案、文件获取（正文搜索未实现；不含同步） |
-| **扩展协议** | RESTful JSON — 上传、管理；正文搜索端点契约见 `60` v7.3/`71`（实例级三模式 `native`/`pgroonga_full`/`external`） |
+| **扩展协议** | RESTful JSON — 上传、管理；正文搜索端点契约见 `60` v7.5/`71`（实例级三模式 `native`/`pgroonga_full`/`external`；`external` 按 `55` D-63 暂缓） |
 | **同步协议** | Readium Locator（进度定位） + W3C Web Annotation（高亮/注释） |
 | **兼容同步** | KOReader Sync Protocol + WebDAV（第三方阅读器进度同步） |
 | **认证** | Bearer JWT（HS256）+ P1 API Key（详见 `15-认证与安全.md`） |
@@ -360,7 +360,7 @@ PUT  /api/v1/admin/search/config
 <?xml version="1.0" encoding="UTF-8"?>
 <OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/">
   <ShortName>PDF 图书馆搜索</ShortName>
-  <Description>计划中的 PDF/EPUB 正文全文搜索；按 `55` D-37/D-62 三模式（`native` 默认 / `pgroonga_full` 可选 / `external` 第三方首选 SeekStorm，需 PoC 准入），随 `60` v7.4 契约推进，当前未实现</Description>
+  <Description>计划中的 PDF/EPUB 正文全文搜索；按 `55` D-37/D-62/D-63 三模式（`native` 默认 / `pgroonga_full` 可选 / `external` 第三方首选 SeekStorm，按 D-63 暂缓启用），随 `60` v7.5 契约推进，当前未实现</Description>
   <Url type="application/atom+xml"
        template="/opds/catalog/search?q={searchTerms}&amp;page={startPage?}&amp;language={language?}"/>
   <Url type="application/opds+json"
@@ -375,7 +375,7 @@ PUT  /api/v1/admin/search/config
 
 > **目标查询契约**：客户端提交用户输入的原始查询；不要求 Web、Flutter 或第三方 OPDS 客户端预先分词。未来由 Rust API 将查询交给所选 PG 搜索能力或第三方引擎。具体查询语义、后端 tokenizer/analyzer 与字段契约尚未决定；查询是否含空格不得被客户端用于自行切分或改变 API 语义。
 
-> 当前仓库尚未实现 OPDS 正文搜索；此处是候选 API 草案，不是完整冻结的目标契约。当前已实现搜索仅位于 `GET /api/v1/documents/search`，且只搜索书名/作者。搜索后端与 CJK 能力已定案：`60` v7.3 / `71`（实例级三模式，`55` D-32/D-37）。
+> 当前仓库尚未实现 OPDS 正文搜索；此处是候选 API 草案，不是完整冻结的目标契约。当前已实现搜索仅位于 `GET /api/v1/documents/search`，且只搜索书名/作者。搜索后端与 CJK 能力已定案：`60` v7.5 / `71`（实例级三模式，`55` D-32/D-37/D-62；`external` 按 D-63 暂缓）。
 
 - **GET** `/opds/catalog/search?q=人工%20智能&page=1&limit=20`
 - **Accept**: `application/atom+xml`
@@ -739,12 +739,15 @@ Flutter 客户端可创建全类型。Web 端可创建文本型标注，图形�
 | `PUT <upload_url>` | 单次模式：客户端直传 `inbox/{drop_id}/original.pdf` | 单对象、单方法、短期（15–60 分钟）；`Content-Type: application/pdf`；不经过应用节点 |
 | `POST /api/v1/documents/uploads/{upload_id}/parts` | Multipart 模式：申请指定分片的预签名 URL | 仅 owner 且状态 `uploading`；请求 `{ part_numbers: [..] }`；返回 `{ parts: [{ part_number, url, required_headers, expires_at }] }`；分片号范围由服务端按声明大小/`part_size` 校验，单分片单 URL 短期，URL 绑定该 `upload_id` 与对象 Key |
 | `PUT <part_url>` | Multipart 模式：CLI 直传单个分片 | 序列化分片 ETag 由客户端保存；失败可重试；不经过应用节点 |
-| `POST /api/v1/documents/uploads/{upload_id}/complete` | 幂等触发完成/校验/归档 | 单次模式空 body；Multipart 模式提交 `{ parts: [{ part_number, etag }] }`，服务端先 `CompleteMultipartUpload`，再走 `16` S-4 归档/校验；返回 `{ upload_id, status, document_id? }`；重复调用返回同一最终状态 |
-| `POST /api/v1/documents/uploads/{upload_id}/abort` | 取消上传（幂等） | 仅 owner；服务端调用 `AbortMultipartUpload` 并清理 inbox 临时对象；状态置 `aborted` |
+| `POST /api/v1/documents/uploads/{upload_id}/complete` | 幂等触发完成/校验/归档 | 单次模式空 body；Multipart 模式提交 `{ parts: [{ part_number, etag }] }`；服务端先分页读取 `ListParts` 并核对分片清单（编号、ETag、分片大小、清单完整性，见下节），一致才 `CompleteMultipartUpload`，再走 `16` S-4 归档/校验；返回 `{ upload_id, status, document_id? }`；重复调用返回同一最终状态 |
+| `POST /api/v1/documents/uploads/{upload_id}/abort` | 取消上传（幂等） | 仅 owner；业务终态置 `aborted`（幂等，重复调用返回同一终态）；尽力调用 `AbortMultipartUpload` 并清理 `inbox/` 临时对象；清理失败不改变业务终态、不得伪报清理完成，必须把失败持久化到 `upload_intents`（`error_code`/`updated_at`，保留行与 `s3_upload_id`/`drop_id`），由后台任务扫描非终态、`cleanup_pending` 与所有 `aborted`/`failed`/`expired` 等终态行（无专用清理标记时逐行按 `s3_upload_id`/`drop_id` 对账，不依赖 `error_code` 筛选）并重试（清理确认以对账为准：`inbox/` 用 `HeadObject`/`ListObjectsV2`；已知 `s3_upload_id` 的 MPU 必须先尝试调用 `AbortMultipartUpload`（不得因 `ListParts` 初始为空而跳过 Abort），Abort 后分页调用 `ListParts`：仍有分片则再次 `AbortMultipartUpload` 并重新分页 `ListParts`，直到分片列表为空（满足分片清理确认要求）；`AbortMultipartUpload`/`ListParts` 返回 `NoSuchUpload` 不得直接判定整个清理完成：须核对 `inbox/` 对象并按需清理，同时以 `inbox/{drop_id}/original.pdf` 为 Prefix 分页查询 `ListMultipartUploads`（每页最多 1,000 条；若 `IsTruncated` 为真，使用返回的 `NextKeyMarker`/`NextUploadIdMarker` 继续查询直到全部页读取完成），并对每条返回记录比较其 `Key` 是否与 `inbox/{drop_id}/original.pdf` 完全相等，只对 Key 完全匹配的未完成 MPU 以实际 UploadId 执行 `AbortMultipartUpload` 并用分页 `ListParts` 确认分片清理（不得把仅 Prefix 匹配的其他对象当成目标 MPU）；只有对象与相关 MPU 均完成清理确认后，才进入行删除判断，查询失败或无法确认时保留行等待后续重试；`ListMultipartUploads`（分页）只用于发现/核对未完成 MPU，不能替代已知 UploadId 的 Abort + `ListParts` 清理确认；不能用 `HeadObject` 确认 MPU；`error_code` 不假定区分上传失败与清理失败；S3 不可用或无法确认时保留行等待后续重试（不得删行）；`16` S-4、`04` §2.1.1/§2.1.5、`03` 故障矩阵） |
 | `GET /api/v1/documents/uploads/{upload_id}` | 查询上传/归档状态 | 仅 owner；返回 `{ upload_id, status, upload_mode, part_size?, document_id?, expires_at }`；状态 `created/uploading/uploaded/verifying/archiving/ready/expired/failed/cleanup_pending/aborted`；`ready` 时返回 `document_id` 与文件入口 |
 
-- **权限与错误**：未认证 401；非本人/不存在 404（不泄露存在性）；状态冲突/重复完成 409；预签名过期 410；超过声明大小或配额 413；非 PDF 415；校验/分片列表不匹配 422；错误体统一 RFC 9457。
-- **失败与幂等**：重复 `complete`/`abort` 幂等；服务重启从 `upload_intents` 恢复；归档失败可重试；`inbox/` 对象仅在正式对象校验成功后删除；`ready` 前不对客户端暴露文档。
+- **权限与错误**：未认证 401；非本人/不存在 404（不泄露存在性）；非法状态转换 409（重复 `complete`/`abort` 按上表幂等返回同一最终状态，不属于状态冲突）；预签名过期 410；超过声明大小或配额 413；非 PDF 415；校验/分片列表不匹配 422（含 Multipart 分片清单核对不一致）；错误体统一 RFC 9457。
+- **失败与幂等**：重复 `complete`/`abort` 幂等并返回同一最终状态/同一 `document_id`；服务重启从 `upload_intents` 恢复；归档失败可重试；`inbox/` 对象仅在正式对象校验成功后删除；`ready` 前不对客户端暴露文档；PG↔S3 失败/孤儿/GC 契约见 `04` §2.1.5。
+- **Multipart 完成核对（2026-12-31 补全；同日补正分片大小与 Complete 清单来源；`55` D-61、`16` S-2.1/S-4）**：客户端提交的 `parts` 是完成请求的候选清单；服务端从 `ListParts`（单页最多 1,000，必须取完全部页）取得**实际上传分片状态**用于核验，逐项核对：`part_number` 必须为 `1..n` 连续序列（无缺号/跳号；`n` 由 `declared_size` 与 `part_size` 决定）；每个提交的 `ETag` 与对应实际分片一致；分片大小符合预期（非末片必须等于 `part_size` 且满足存储供应商最小分片大小限制；末片 = `declared_size - part_size×(n-1)` 且 > 0；所有分片大小之和必须等于 `declared_size`）；清单完整（无遗漏已上传分片，也无未提交的实际分片）；`part_size`、最大分片数、单片大小上限与对象总大小上限由存储适配层按实际供应商限制校验，不依赖 `CompleteMultipartUpload` 失败才发现。核对一致后，服务端以**客户端提交清单**的 `part_number + ETag` 按 `part_number` 升序构造 `CompleteMultipartUpload` 请求；**不得不加区分地直接把 `ListParts` 返回结果当作 Complete 请求清单**。不一致时拒绝完成（复用既有 `422` 校验/分片列表不匹配语义，不新增错误体系；更精确的 `type`/细分错误码由维护者决定），不调用 `CompleteMultipartUpload`、不创建/修改 `documents`、不置 `ready`，`upload_intents` 保持现有非终态，已上传分片与 `inbox/` 对象保留供客户端修正后重试或按过期/TTL 清理（`04` §2.1.1/§2.1.5）。**ETag 只用于分片状态核对，不是整文件内容校验值**（`16` S-2.1）；`CompleteMultipartUpload` 成功后仍按 `16` S-4 执行 `HeadObject` + 整文件流式 SHA-256，SHA-256 与声明值不一致时不提交。
+- **`abort` 与物理清理（2026-12-31 补全；同日补清理责任闭环；同日补清理确认方式与 `error_code` 边界）**：`abort` 的幂等结果是业务终态 `aborted`；`AbortMultipartUpload` 与 `inbox/` 对象删除是尽力清理，失败时不得回滚业务终态、不得在响应或日志中伪报“已清理”，必须**持久化失败**到 `upload_intents`（现有 `error_code`/`updated_at`；清理确认前保留行与 `s3_upload_id`/`drop_id`，删除前提见 `04` §2.1.1），由后台任务对非终态、`cleanup_pending` 与所有 `aborted`/`failed`/`expired` 等终态行（无专用清理标记时逐行按 `s3_upload_id`/`drop_id` 对账，不依赖 `error_code` 筛选）重试清理（`16` S-4、`03` 故障矩阵）；清理完成以 S3 对账为准：`inbox/` 对象用 `HeadObject`（确认不存在）或 `ListObjectsV2(inbox/{drop_id}/)` 为空确认；**Multipart Upload 不能用 `HeadObject` 确认**——已知 `s3_upload_id` 时**必须先尝试调用 `AbortMultipartUpload`**（不得因 `ListParts` 初始为空而跳过 Abort），Abort 后分页调用 `ListParts`：仍有分片则再次 `AbortMultipartUpload` 并重新分页 `ListParts`，直到分片列表为空（满足分片清理确认要求；并发分片上传期间一次 Abort 成功不等于资源已清理）；`AbortMultipartUpload` 或 `ListParts` 返回 `NoSuchUpload` **不得直接判定整个清理完成**（也可能表示无效 UploadId 或已 Complete，且不能证明 `inbox/` 对象已删）：须检查对应 `inbox/` 对象是否存在并按对象清理流程处理，同时以 `inbox/{drop_id}/original.pdf` 为 Prefix 分页查询 `ListMultipartUploads`（每页最多 1,000 条；若 `IsTruncated` 为真，使用返回的 `NextKeyMarker`/`NextUploadIdMarker` 继续查询直到全部页读取完成），并对每条返回记录比较其 `Key` 是否与 `inbox/{drop_id}/original.pdf` 完全相等，只对 Key 完全匹配的未完成 MPU 执行 `AbortMultipartUpload`，再用分页 `ListParts` 确认分片清理（不得把仅 Prefix 匹配的其他对象当成目标 MPU）；只有对象与相关 MPU 均完成清理确认后，才进入行删除判断，查询失败或无法确认时保留行等待后续重试；`ListMultipartUploads`（分页读取全部）可用于发现/核对未完成 MPU，但不能替代对已知 UploadId 的 Abort + `ListParts` 清理确认；`error_code` 是通用错误字段，**不能假定能区分“上传失败”与“清理失败”，清理是否完成不得仅凭 `error_code` 判断**；S3 不可用或无法确认时保留行等待后续重试（不得删行；`04` §2.1.1）。重复 `abort` 返回同一 `aborted` 终态，不因清理是否完成而改变。业务终态、物理清理完成、行可删除是三个独立判定，`status='aborted'` 不表示清理已完成。`upload_intents.status` 中 `cleanup_pending` 的进入/退出条件尚无契约定义（`04` §2.1.1 仅列状态值），**待维护者确认**；本节不新增状态转换。
+- **重复上传**：同用户重复上传相同 `source_sha256` 的响应语义（返回已有文档或 409）**待决策**；不得产生重复 `documents`/重复对象（`04` §2.1.5）。
 - **Multipart 清理**：过期未完成的 Multipart 由服务端后台任务按 TTL 中止（`AbortMultipartUpload`）并清理 `inbox/`，不依赖 S3 事件通知；阈值/分片大小/并发数为服务端可配置项（默认值实现前按真实 PDF 与 R2/B2 实测锁定）。
 - **大小与配额**：P0 原始 PDF 上限与用户配额数值仍待维护者决定（`17` 待选择）；P1 内容包 64 MiB 不适用于 P0 原始 PDF。预签名 PUT 受供应商限制时不能替代服务端检查，归档前必须 `HeadObject` 复核实际大小。
 - **不提供**：服务端 `multipart/form-data` 代理接收原始文件、客户端指定 `raw/` Key、长效（7 天）预签名；S3 Multipart 由服务端控制、CLI 直传分片。

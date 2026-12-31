@@ -68,7 +68,7 @@ React 19 + TypeScript 5.7
 │     `src/index.ts` — `fetchEventSource(url, { headers, signal, onmessage })`
 ├── 拖拽上传: react-dropzone（零样式，仅 hooks；P1 内容包流程只收 `yunge` 内容包；P0 原始 PDF 上传走 Windows/CLI）
 ├── 表单: react-hook-form + zod
-└── 搜索：当前仅元数据搜索；正文搜索提交原始查询，由服务端按三模式处理（`native` 默认 / `pgroonga_full` 可选 / `external` 第三方首选 SeekStorm，需 PoC 准入，`55` D-37/D-62）。客户端不承担在线分词；正文搜索实现随 `60` v7.4 契约推进
+└── 搜索：当前仅元数据搜索；正文搜索提交原始查询，由服务端按三模式处理（`native` 默认 / `pgroonga_full` 可选 / `external` 第三方首选 SeekStorm，按 `55` D-63 暂缓启用，`55` D-37/D-62）。客户端不承担在线分词；正文搜索实现随 `60` v7.5 契约推进
 ```
 
 ### 2.3 为什么是这些？
@@ -243,7 +243,7 @@ function RequireAdmin({ children }: { children: React.ReactNode }) {
 | `/register` | 注册页 | 邮箱 + 用户名 + 密码 |
 | `/` | 首页 | 最近阅读（封面 + 进度条）、快捷搜索、简单统计 |
 | `/library` | 书架 | 分页网格（缩略图 + 标题）、排序、上传按钮 |
-| `/search` | 搜索 | 提交原始查询；当前实现仅书名/作者检索，正文片段随正文搜索（`60` v7.3 三模式）落地 |
+| `/search` | 搜索 | 提交原始查询；当前实现仅书名/作者检索，正文片段随正文搜索（`60` v7.5 三模式）落地 |
 | `/books/:id` | 书详情 | 元数据、页码列表、标注列表 |
 | `/read/:id` | 阅读器 | PDF 渲染、翻页、高亮/注释（详见 §六） |
 | `/settings` | 设置 | 修改密码、API Key 管理、主题切换 |
@@ -748,7 +748,7 @@ Koodo Reader src/components/             本项目对应位置
 
 ### 8.1 搜索请求契约
 
-Web 在线搜索直接发送原始查询文本，由服务端按实例级三模式规范化及查询：`native`（PG 原生 FTS，默认）/ `pgroonga_full`（用户自装 PGroonga 后全库启用）/ `external`（第三方首选候选 SeekStorm，待 PoC；Tantivy/Groonga 历史/备选；`55` D-37/D-62 / `60` v7.4）。Web 不加载分词 WASM 作为必需依赖；任何客户端侧分词只允许作为不改变 API 查询语义的可选输入辅助。
+Web 在线搜索直接发送原始查询文本，由服务端按实例级三模式规范化及查询：`native`（PG 原生 FTS，默认）/ `pgroonga_full`（用户自装 PGroonga 后全库启用）/ `external`（第三方首选候选 SeekStorm，按 `55` D-63 暂缓启用；Tantivy/Groonga 历史/备选；`55` D-37/D-62 / `60` v7.5）。Web 不加载分词 WASM 作为必需依赖；任何客户端侧分词只允许作为不改变 API 查询语义的可选输入辅助。
 
 ```typescript
 // 将用户输入原样提交；后端负责权限过滤、规范化、搜索和稳定分页。
@@ -758,7 +758,7 @@ export async function searchDocuments(rawQuery: string) {
 }
 ```
 
-> 当前项目实际仅有书名/作者搜索 `GET /api/v1/documents/search`，正文搜索路由未实现（实现随 `60` v7.3 / `55` D-37 推进）；上例是未来正文搜索契约，不应视为现有 endpoint。
+> 当前项目实际仅有书名/作者搜索 `GET /api/v1/documents/search`，正文搜索路由未实现（实现随 `60` v7.5 / `55` D-37 推进）；上例是未来正文搜索契约，不应视为现有 endpoint。
 
 > 搜索 API 接收原始查询；历史 WASM worker 示例不作为当前实现要求。
 
@@ -1156,7 +1156,7 @@ tower-http = { version = "0.6", features = ["fs"] }
 | 文档 | 相关内容 | 本文档补充 |
 |------|---------|-----------|
 | `03-技术架构.md` | React Web 客户端层 | 完整技术栈 + 项目结构 |
-| `05-分词搜索方案.md` | 客户端提交原始查询 | 正文搜索按三模式（`55` D-37 / `60` v7.3），实现随契约推进；不要求 SearchBar 分词 |
+| `05-分词搜索方案.md` | 客户端提交原始查询 | 正文搜索按三模式（`55` D-37 / `60` v7.5），实现随契约推进；不要求 SearchBar 分词 |
 | `07-API接口定义.md` | 所有 API 端点 | fetch 封装 + useApi hook |
 | `15-认证与安全.md` | **JWT Bearer（现行）；API Key 为 P1 后续能力，尚不属于当前 P0 实现要求；Session/CSRF Cookie 为历史方案** | authStore + `Authorization: Bearer`（不依赖同源 Cookie/CSRF token） |
 | `16-S3存储方案.md` | 签名 URL + /files 代理 | ReaderPage 两层渲染 + 302 处理 |
