@@ -11,6 +11,16 @@
 > ```
 > 令牌放 Query 不走 Cookie；`Referrer-Policy: no-referrer`；阅读令牌 TTL 60 分钟，遇 403/临期静默重签。
 >
+> 🔴 **坐标契约澄清（2026-12-31；`55` D-56 / `04` §4A）**
+>
+> 本文原有坐标算法主要用于 PDF.js 浏览器端的屏幕渲染与交互参考，**不构成现行坐标存储与交换契约**。
+>
+> 现行坐标契约以 `55` D-56 与 `04` §4A 为准：`highlights.rects` 为 `[x0,y0,x1,y1]` 数组，采用 **PDF 用户空间**（未旋转、页面左下角为原点、Y 轴向上），归一化到**有效页面框**（CropBox；无 CropBox 时退 MediaBox）的未旋转宽高，坐标范围 `0..1`，四舍五入 4 位小数（`55` D-13）；页面旋转由 PDF 引擎按 `/Rotate` 与 CropBox 偏移换算，不烘焙进持久化坐标。
+>
+> 本文中涉及浏览器视口、容器百分比、fragment `viewrect`、`TextPosition` 偏移等内容，仅可作为 **Web/PDF.js 屏幕坐标转换或实现参考**；不得将这些百分比坐标直接写入数据库或作为 API 持久化契约。
+>
+> 春节 P0 坐标探针及跨引擎（PDFium 与 PDF.js）坐标一致性验证，以 `04` §4A 为准（`78` §2、`11` 探针要求）。Web 网页端与正文搜索属 P1/P2，**Web 不属于春节 P0**（`78` §2）。
+>
 > **定位**：补完 [18-Web前端MVP方案.md](./18-Web前端MVP方案.md) 中只提了一句"用 react-pdf" 的部分。
 > **设计原则**：服务端只存 PDF 纯文字（用于搜索），前端负责**渲染 + 选区文本匹配 + 坐标计算**。
 > **参考基准**：
@@ -242,7 +252,7 @@ function denormalizeRects(rects: NormalizedRect[], container: HTMLElement) {
 }
 ```
 
-> **备选方案**：`viewport.convertToPdfPoint(clientX, clientY)` 将屏幕坐标转为 PDF 内部标准点位（PDF Points，1pt = 1/72 inch）。两种方案选其一即可，本项目优先用百分比（无需 PDF.js viewport 实例，跨库兼容性更好）。
+> **备选方案**：`viewport.convertToPdfPoint(clientX, clientY)` 将屏幕坐标转为 PDF 内部标准点位（PDF Points，1pt = 1/72 inch）。两种方案选其一即可；但**存储与交换必须遵循 `55` D-56 / `04` §4A 的 PDF 用户空间归一化 `rects[]` 契约**（见文首坐标契约澄清）。本节百分比法仅作为 PDF.js 屏幕渲染换算参考，不得直接作为数据库或 API 的持久化坐标。
 
 ### 4.2 文本匹配算法（高亮反向定位）
 
@@ -638,7 +648,7 @@ interface TextSelectionAnchor {
 > 参考：[Hypothesis Client annotator/](https://github.com/hypothesis/client) (Hypothesis 有 `isTextLayerRenderingDone` 检查)
 
 无文字层时：
-- 显示提示："此 PDF 为扫描件，无法选择文字。请使用 CLI 工具（`book-import process --ocr`）预处理。"
+- 显示提示："此 PDF 为扫描件，无法选择文字。请使用 CLI 工具（`yunge`；OCR 属 P1/P2 CLI 侧可选能力，见 `55` D-47 与 `03` 能力边界）预处理。"
 - 禁用文本选择/高亮功能
 - 仅允许区域标注（Phase 2）
 

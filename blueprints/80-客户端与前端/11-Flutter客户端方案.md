@@ -14,7 +14,7 @@
 >
 > **当前搜索边界**：在线客户端提交原始查询给 Rust API；服务端按实例级三模式处理（`55` D-37/D-62：`native` 默认 / `pgroonga_full` 可选 / `external` 第三方首选 SeekStorm，需 PoC 准入；Tantivy/Groonga 历史/备选）。PG 始终是 metadata、版本与 ACL 权威；客户端显示服务端返回的语义模式。**搜索/内容包属 P1/P2，春节 P0 不实现**；MVP 不承诺离线正文搜索。
 >
-> **Windows pdfrx 探针要求（2026-12-29；2026-12-30 补充坐标双向一致）**：评估 `pdfrx 3.9.1`（Flutter 3.50+/Dart 3.14+，Windows 需 Developer Mode + C 工具链，PDFium 自动集成），先验证中文文本选择、多行/跳页选择、旋转/裁剪、缩放坐标一致、异常文字顺序、高亮保存重开位置；并验证同一 PDF 在 PDFium 与 PDF.js 的坐标转换一致（`55` D-13 坐标契约：PDF 用户空间归一化 `rects[]`，详见 `04` §4A）。
+> **Windows pdfrx 探针要求（2026-12-29；2026-12-30 补充坐标双向一致；2026-12-31 补充加密 PDF 样本）**：评估 `pdfrx 3.9.1`（Flutter 3.50+/Dart 3.14+，Windows 需 Developer Mode + C 工具链，PDFium 自动集成），先验证中文文本选择、多行/跳页选择、旋转/裁剪、缩放坐标一致、异常文字顺序、高亮保存重开位置；并验证同一 PDF 在 PDFium 与 PDF.js 的坐标转换一致（`55` D-13 坐标契约：PDF 用户空间归一化 `rects[]`，详见 `04` §4A）；并加入一个**密码保护（加密）PDF** 样本，验证：能识别为加密文件、未提供密码时显式失败、错误密码稳定失败、不崩溃/不卡死（**不要求春节 P0 支持解密或密码管理**，只记录实际行为）。
 >
 > **架构决策权威**：`55` D-30 与 `60`。本文第五章及附录中的 Dart bigram/FTS5 方案仅为离线搜索历史候选，不构成当前实现或在线 token 契约。
 > **客户端/PDF/批注选型演进**：Flutter 与 Compose Multiplatform / Tauri / GPUI 的对比、pdfrx+PDFium 与 flutter_pdfview / Hayro / Syncfusion / pdfx 的取舍、批注参考项目与排除项，见 `95-参考与研究/90-决策演进索引.md` §3（非 ADR）。
