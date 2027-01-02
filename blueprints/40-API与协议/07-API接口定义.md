@@ -436,6 +436,8 @@ PUT  /api/v1/admin/search/config
 { "url": "https://s3.amazonaws.com/...", "expires_at": "2024-01-15T11:30:00Z" }
 ```
 
+> **待核对（S3 归档审查 I-003）**：本节路径 `/opds/acquisition/{document_id}` 与文件头部（`GET /opds/v1.2/download/{book_id}`，L23）及 `16` S-5 的 OPDS 条目不一致，两套路径尚未统一为唯一正式契约；本节不预设最终路径，实施前由维护者确认。
+
 ---
 
 # 第二部分：同步与标记 API（Readium 生态标准）
@@ -758,6 +760,7 @@ Flutter 客户端可创建全类型。Web 端可创建文本型标注，图形�
 - **Multipart 清理**：过期未完成的 Multipart 由服务端后台任务按 TTL 中止（`AbortMultipartUpload`）并清理 `inbox/`，不依赖 S3 事件通知；阈值/分片大小/并发数为服务端可配置项（默认值实现前按真实 PDF 与 R2/B2 实测锁定）。
 - **大小与配额**：P0 原始 PDF 上限与用户配额数值仍待维护者决定（`17` 待选择）；P1 内容包 64 MiB 不适用于 P0 原始 PDF。预签名 PUT 受供应商限制时不能替代服务端检查，归档前必须 `HeadObject` 复核实际大小。
 - **不提供**：服务端 `multipart/form-data` 代理接收原始文件、客户端指定 `raw/` Key、长效（7 天）预签名；S3 Multipart 由服务端控制、CLI 直传分片。
+- **待核对（S3 归档审查 I-002）**：`16` §S-4 与 `17` §6.1 把 `POST /api/v1/inbox/scan` 列为归档兜底触发，但本节与「路由全景」均未定义该端点（认证/幂等/扫描范围/响应）；另：`07` §6.1 的 `GET /api/v1/documents/{id}/file` 未列入「路由全景」。是否属 P0 交付面待维护者确认；确认前本节不新增路由，`complete` + 低频轮询仍可独立完成归档兜底。
 
 ### 版本化内容包上传（P1；拟定 API，非 P0）
 
@@ -769,6 +772,8 @@ Flutter 客户端可创建全类型。Web 端可创建文本型标注，图形�
 | `GET /api/v1/import-jobs/{id}` | 查询导入阶段与错误 | `pending → verifying → importing_projection → ready/failed` |
 
 提交成功后，PG 在短事务切换 `active_content_version` 并写 package-reference outbox（只含 package key/checksum/version，不含正文）。应用侧 connector 用该引用通知独立 Tantivy 导入同一内容包；引擎不连 PG。客户端可按授权下载相同 package 构建 SQLite FTS。详见 `72` / `73` / `55` D-33。
+
+> **待核对（S3 归档审查 I-008）**：本段“独立 Tantivy 导入”为 `55` D-62/D-63 之前的表述；现行状态是 PG 默认（`native` 可选 PGroonga）+ 第三方首选候选 SeekStorm 且 `external` 暂缓，Tantivy/Groonga 降为历史/备选。本段措辞需按现行决策核对，导入协议与 outbox 契约不变。
 
 ### 历史原始文件上传草案（不实施）
 
