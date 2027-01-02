@@ -123,10 +123,12 @@ blueprints/
 | :--: | :-- | :--: | :-- |
 | 60 | 搜索语义与后端契约（v7.5） | 🟢 | 查询语义、候选召回、PG ACL/版本复核、内容包与派生索引、分页/snippet；§8 Tantivy 为历史/备选适配层；`external` 暂缓（D-63），S-6/S-12 不变 |
 | 71 | 搜索实施决议 | 🗄 | 2026-11-30 决策史；现行契约看 `60`/`72`/`73`，不得作为权威 |
-| 72 | 内容与导入协议（v0.4） | 🟡 | D-33 版本化 S3 内容包、PG projection、多消费者导入、版本/locator；`tokens.jsonl` 不进入正式包（D-64），只固定分析器版本 |
+| 72 | 内容与导入协议（v0.5） | 🟡 | D-33 版本化 S3 内容包、PG projection、多消费者导入、版本/locator；`tokens.jsonl` 不进入正式包（D-64），只固定分析器版本 |
 | 73 | 搜索一致性与迁移协议（v0.8） | 🟡 | package-reference outbox、各 consumer 追版本、ACL、generation/回滚、本地索引；`external` 暂缓（D-63） |
 | 89 | SeekStorm 适配与准入方案 | 📝 | 第三方首选候选（`55` D-62），`external` 暂缓（D-63）；v5.4.0 源码事实、tokenizer/候选枚举缺口、成熟项目对照（§3.6：Tantivy/Meilisearch/Typesense/Groonga/Manticore/Bleve）、适配提案、准入清单与文档差异表 |
 
+
+> 索引维护注（S3 归档审查 I-007）：上表 `72` 的行内版本标注已在本次核对中按其文件头更正为 **v0.5**（原标 v0.4）；仅校正事实标注，不改变任何版本决策或文档内容。
 
 `30-搜索/历史/`（只作研究证据）：
 
