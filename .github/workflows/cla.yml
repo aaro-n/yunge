@@ -6,6 +6,9 @@ on:
   pull_request_target:
     types: [opened, closed, synchronize]
 
+# 以下 4 项写权限为 contributor-assistant/github-action@v2.6.1 官方 README 要求的最小集：
+# actions: write（签名后重跑 workflow）、contents: write（读写 cla-signatures 分支）、
+# pull-requests: write（评论 PR）、statuses: write（写 CLA 状态检查）。收窄任一项都会导致 CLA 失效。
 permissions:
   actions: write
   contents: write
@@ -18,7 +21,7 @@ jobs:
     steps:
       - name: "CLA Assistant"
         if: (github.event.comment.body == '我已阅读并同意 CLA.md，特此签署贡献者许可协议。' || github.event_name == 'pull_request_target')
-        uses: contributor-assistant/github-action@v2.6.1
+        uses: contributor-assistant/github-action@ca4a40a7d1004f18d9960b404b97e5f30a505a08 # v2.6.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
