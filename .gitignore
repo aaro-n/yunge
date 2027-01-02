@@ -31,3 +31,27 @@ reference/projects/*
 # Python 缓存
 __pycache__/
 *.pyc
+
+# 敏感文件防误传（I-003；只做兜底，不替代 Secret scanning / Push protection）
+# 环境变量文件变体：忽略本地覆盖文件，保留模板
+.env.*
+!.env.example
+
+# 私钥、证书与密钥容器
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+
+# SQLite WAL / SHM 辅助文件
+*.db-wal
+*.db-shm
+*.sqlite-wal
+*.sqlite-shm
+
+# 用户文档 / 电子书：不得进入 Git 历史
+*.pdf
+*.epub
+*.mobi
