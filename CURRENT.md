@@ -39,6 +39,7 @@
 - **任务 3（免费准备期，至 1/15）**：IN_PROGRESS（准备期已开始；四项技术探针 NOT_STARTED，无 `spike/` 结论；资料包与环境准备未记录完成）。
 - **任务 4（已拍板待排期）**：相关决策 DECIDED/DOCUMENTED，代码 NOT_STARTED；缓存架构仅 RESEARCHED（`95/85`、`95/86`、`10/87`、`10/88`、`reference/projects/README.md` §十一/§十二），未写入 `55`、不实施、不改计划。
 - **文档治理（2026-12-30）**：审查遗留的文档修正已 DOCUMENTED（`90` 静态链接、`60` MSRV、`53` 46/76 项目统计及本轮契约/边界/故障矩阵等，对应文档与 `90` §10 为准）；实现状态仍以上述任务为准。
+- **CI 门禁待补（`79` §2.3 L84；`78` L174 计划 12/29–1/4）**：NOT_STARTED — 5 项：clippy `--all-targets`、第二遍 `--force-warn`（落地前先修 Gemini B-1 三洞）、`cargo deny check` 接入 CI、真 PG 测试服务改 PostgreSQL 19、`Swatinem/rust-cache`；门禁 1（行数锁）已由 `build.rs`（400/800，`scripts/file-size.policy`）与 `scripts/check-file-size.sh` 生效。
 - **Git**：本文件不缓存本地分支、HEAD 或工作区状态（这些信息会过期）。每次任务开始必须重新执行 `git status --short --branch`、`git branch --show-current`、`git rev-parse HEAD`、`git diff --stat HEAD --`、`git diff --name-status HEAD --` 核对当前状态（见 `77` §4 第 0 步）；如确需记录状态快照，必须注明观察时间与对应 commit SHA。
 
 ## 已批准但尚未实施的关键决策（DECIDED，未 IMPLEMENTED）
