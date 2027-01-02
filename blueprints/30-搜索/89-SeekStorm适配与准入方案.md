@@ -84,6 +84,7 @@
 - 索引 `content_norm`，由 SeekStorm tokenizer 切词；查询端同一 tokenizer/规则。
 - 优点：实现少；风险：与 CLI/ICU4X 及 PG/SQLite 的分词口径可能漂移，且 `TokenizerType` 为索引级固定枚举（中文依赖 `zh` feature，日/韩无专用 tokenizer）。仅作为对照与备选，不能默认替代统一分析契约。
 - 中英文/多语言召回、OOV、标点/全半角/大小写必须与 `60` §5 归一化 golden vectors 对拍；`normalizer` 仍是 CLI/云阁职责，SeekStorm 不得再做隐式 folded/lowercase（索引中应关闭 `UnicodeAlphanumericFolded` 等额外折叠，按 PoC 结果确认）。
+- **边界（`60` §5.1，2027-01-02）**：统一分词中间件采用共同能力交集原则，不满足公共接口的服务直接排除；路径 B（引擎原生 tokenizer）仅作对拍对照，不作为满足公共接口的兼容路径（不改变 `55` D-62/D-63）。
 
 ### 3.4 查询与候选枚举（核心阻断）
 
@@ -224,7 +225,7 @@
 
 - 本地固定源码：`reference/seacher/SeekStorm`（tag `v5.4.0`，commit `96981a3ba8512114ce90c4e9ee7ff79a5bb6b5ae`，Apache-2.0，ignored）。
 - 源码关键位置：`seekstorm/src/index.rs`（`AccessType`、`TokenizerType`、`FieldType`、`SchemaField`、`IndexConfig`、`Document`/`IndexDocuments`、delete/update、`NgramSet`）、`seekstorm/src/tokenizer.rs`（Whitespace/ZH）、`seekstorm/src/search.rs`（`SearchRequest`、`ResultType`、`SearchResult`、`FacetFilter`）、`seekstorm/src/commit.rs`、`seekstorm/Cargo.toml`（features）、`NGRAM_SEARCH.md`。
-- 现行契约：`55` §1E D-62/D-63/D-64、`60`（v7.5）、`72`（v0.4 §5.1：`tokens.jsonl` 不进包）、`73`（v0.8）。
+- 现行契约：`55` §1E D-62/D-63/D-64、`60`（v7.6 §5.1：统一分词中间件原则）、`72`（v0.5 §5.1：`tokens.jsonl` 不进包）、`73`（v0.8）。
 - 历史参考：`30-搜索/历史/74-搜索后端镜像实测与512MB专项验证.md`、`61-Tantivy薄封装与实现计划.md`、`71-搜索实施决议.md`（仅决策史）。
 - 成熟项目对照源码（本地快照，仅作做法基线；除 SeekStorm 外均未固定 commit）：`reference/seacher/tantivy`（0.27.0）、`reference/seacher/meilisearch`（1.57.0）、`reference/seacher/typesense`（nightly 快照）、`reference/seacher/groonga`、`reference/seacher/manticoresearch`、`reference/seacher/bleve`；逐项证据见 §3.6。
 - 未做/未验证：未在真实 512 MB 节点构建或运行 SeekStorm；未执行 tokenizer/候选枚举 PoC；未实际下载 v5.5.0；价格/性能不做推断。
